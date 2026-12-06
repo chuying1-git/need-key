@@ -1,0 +1,18 @@
+# 默认不做换行符转换，避免 Windows 上把 JS/CSS 的 LF 改成 CRLF
+# （backrooms/ 下的资源 hash 是按字节算的，改了可能导致缓存失效或校验不符）
+* -text
+
+# 明确按二进制处理，不参与 diff / 换行转换
+*.js   -text
+*.css  -text
+*.mjs  -text
+*.json -text
+*.glb  binary
+*.gltf binary
+*.webp binary
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.mp4  binary
+*.svg  -text

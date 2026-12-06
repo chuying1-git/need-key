@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 930" width="100%" role="img" font-family="system-ui, -apple-system, 'Segoe UI', 'Microsoft YaHei', sans-serif">
+  <title>Level 3.1(旧)「复杂空间」单元网络示意图</title>
+  <desc>房间—走廊网络的示意地图：房间只靠狭长的走廊相连，走廊多数只连接两个房间，少数通往发射井，极少数是死路；出口只有稀有的楼梯、任意墙壁切出与坍塌的单元。</desc>
+
+  <rect x="0" y="0" width="680" height="930" fill="#FAF7F0" />
+
+  <text x="36" y="34" font-size="15" font-weight="500" fill="#2C2C2A">Level 3.1(旧)「复杂空间」· 单元网络示意</text>
+  <text x="36" y="54" font-size="11.5" fill="#5F5E5A">示意，非比例尺。源文：房间之间只靠狭长的走廊相连，要走上几公里才到终点；走廊大多只连两个房间，少数通向发射井，极少数是死路。</text>
+
+  <!-- 主走廊（脊柱） -->
+  <rect x="330" y="112" width="18" height="686" rx="4" fill="#EDEAE0" stroke="#C9C4B4" stroke-width="1" />
+  <text x="339" y="806" font-size="10" fill="#888780" text-anchor="middle">走 廊</text>
+
+  <!-- 左侧：入口 -->
+  <rect x="76" y="112" width="238" height="64" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1" />
+  <text x="88" y="134" font-size="12.5" font-weight="500" fill="#501313">入口 · 黄色楼梯口</text>
+  <text x="88" y="152" font-size="10.5" fill="#791F1F">从 Level 3 的黄色楼梯下来</text>
+  <text x="88" y="167" font-size="10.5" fill="#791F1F">单程 —— 门在身后关上就打不开了</text>
+  <line x1="314" y1="144" x2="330" y2="144" stroke="#B4B2A9" stroke-width="6" />
+
+  <!-- 右侧：机器房 -->
+  <rect x="364" y="196" width="238" height="76" rx="8" fill="#F1EFE8" stroke="#888780" stroke-width="1" />
+  <text x="376" y="218" font-size="12.5" font-weight="500" fill="#2C2C2A">机器房</text>
+  <text x="376" y="236" font-size="10.5" fill="#5F5E5A">不供能也照转，没有电源开关</text>
+  <text x="376" y="251" font-size="10.5" fill="#5F5E5A">坏了 → 天花板伸手臂自己修</text>
+  <text x="376" y="266" font-size="10.5" fill="#A32D2D">修的时候别碰它 —— 会一直打你</text>
+  <line x1="348" y1="234" x2="364" y2="234" stroke="#B4B2A9" stroke-width="6" />
+
+  <!-- 左侧：发射井 ① -->
+  <rect x="76" y="190" width="238" height="150" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="1" />
+  <text x="88" y="212" font-size="12.5" font-weight="500" fill="#042C53">发射井 ①</text>
+  <text x="88" y="230" font-size="10.5" fill="#0C447C">一枚火箭 · 型号与制造者随机</text>
+  <text x="88" y="245" font-size="10.5" fill="#0C447C">只靠几条钢臂停着，其下是虚空</text>
+  <text x="88" y="260" font-size="10.5" fill="#0C447C">深度测不到 · 大部分时候没有实体</text>
+  <text x="88" y="278" font-size="10.5" fill="#0C447C">上锁的小房间：控制面板在里面</text>
+  <text x="88" y="293" font-size="10.5" fill="#A32D2D">面板因不明原因失效 —— 操作不了</text>
+  <line x1="314" y1="265" x2="330" y2="265" stroke="#B4B2A9" stroke-width="6" />
+
+  <!-- 右侧：储能设施 -->
+  <rect x="364" y="288" width="238" height="68" rx="8" fill="#F1EFE8" stroke="#888780" stroke-width="1" />
+  <text x="376" y="310" font-size="12.5" font-weight="500" fill="#2C2C2A">储能设施</text>
+  <text x="376" y="328" font-size="10.5" fill="#5F5E5A">贯穿房间的巨大储能装置</text>
+  <text x="376" y="343" font-size="10.5" fill="#5F5E5A">输出管道：足以给人造设备供能</text>
+  <line x1="348" y1="322" x2="364" y2="322" stroke="#B4B2A9" stroke-width="6" />
+
+  <!-- 左侧：死路 -->
+  <rect x="76" y="356" width="238" height="54" rx="8" fill="#F1EFE8" stroke="#B4B2A9" stroke-width="1" stroke-dasharray="5 4" />
+  <text x="88" y="378" font-size="12.5" font-weight="500" fill="#5F5E5A">死路</text>
+  <text x="88" y="395" font-size="10.5" fill="#888780">走廊到这儿断了 —— 源文说这种情况极少</text>
+  <line x1="314" y1="383" x2="330" y2="383" stroke="#B4B2A9" stroke-width="6" stroke-dasharray="4 3" />
+
+  <!-- 右侧：离心间 -->
+  <rect x="364" y="372" width="238" height="68" rx="8" fill="#F1EFE8" stroke="#888780" stroke-width="1" />
+  <text x="376" y="394" font-size="12.5" font-weight="500" fill="#2C2C2A">大型离心间</text>
+  <text x="376" y="412" font-size="10.5" fill="#5F5E5A">稀有房间之一</text>
+  <text x="376" y="427" font-size="10.5" fill="#A32D2D">稀有房里大多有敌对实体</text>
+  <line x1="348" y1="406" x2="364" y2="406" stroke="#B4B2A9" stroke-width="6" />
+
+  <!-- 右侧：稀有房三连 -->
+  <rect x="364" y="456" width="238" height="104" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="1" />
+  <text x="376" y="478" font-size="12.5" font-weight="500" fill="#26215C">稀有房间</text>
+  <rect x="376" y="488" width="66" height="26" rx="4" fill="#FFFFFF" stroke="#534AB7" stroke-width="0.8" />
+  <text x="409" y="505" font-size="10.5" fill="#3C3489" text-anchor="middle">新闻发布室</text>
+  <rect x="450" y="488" width="66" height="26" rx="4" fill="#FFFFFF" stroke="#534AB7" stroke-width="0.8" />
+  <text x="483" y="505" font-size="10.5" fill="#3C3489" text-anchor="middle">办公室</text>
+  <rect x="524" y="488" width="66" height="26" rx="4" fill="#FFFFFF" stroke="#534AB7" stroke-width="0.8" />
+  <text x="557" y="505" font-size="10.5" fill="#3C3489" text-anchor="middle">休眠区</text>
+  <text x="376" y="532" font-size="10.5" fill="#3C3489">三间都在案，但源文「过于稀少，不作展开」</text>
+  <text x="376" y="547" font-size="10.5" fill="#A32D2D">在这几间里很难找到完全没有实体的地方</text>
+  <line x1="348" y1="508" x2="364" y2="508" stroke="#B4B2A9" stroke-width="6" />
+
+  <!-- 左侧：Gamma-B -->
+  <rect x="76" y="426" width="238" height="84" rx="8" fill="#FAEEDA" stroke="#BA7517" stroke-width="1" />
+  <text x="88" y="448" font-size="12.5" font-weight="500" fill="#633806">M.E.G. · Gamma-B 基地</text>
+  <text x="88" y="466" font-size="10.5" fill="#854F0B">Gamma 基地志愿者搭的小前哨 · 约 31 人</text>
+  <text x="88" y="481" font-size="10.5" fill="#854F0B">住宿 · 安保 · 补给 · 医疗</text>
+  <text x="88" y="496" font-size="10.5" fill="#854F0B">尽可能指出通往安全层级的路线 · 开放贸易</text>
+  <line x1="314" y1="468" x2="330" y2="468" stroke="#B4B2A9" stroke-width="6" />
+
+  <!-- 左侧：发射井 ② -->
+  <rect x="76" y="526" width="238" height="140" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="1" />
+  <text x="88" y="548" font-size="12.5" font-weight="500" fill="#042C53">发射井 ②</text>
+  <text x="88" y="566" font-size="10.5" fill="#0C447C">同上 —— 随机型号的火箭 · 钢臂 · 虚空</text>
+  <text x="88" y="581" font-size="10.5" fill="#0C447C">井底就是它的"地板"：一条钢臂</text>
+  <text x="88" y="596" font-size="10.5" fill="#0C447C">从这里掉下去没有任何东西接着你</text>
+  <text x="88" y="614" font-size="10.5" fill="#888780">（这两口井的位置是示意，源文未给方位）</text>
+  <line x1="314" y1="596" x2="330" y2="596" stroke="#B4B2A9" stroke-width="6" />
+
+  <!-- 右侧：前哨站 -->
+  <rect x="364" y="576" width="238" height="80" rx="8" fill="#FAEEDA" stroke="#BA7517" stroke-width="1" />
+  <text x="376" y="598" font-size="12.5" font-weight="500" fill="#633806">B.N.T.G. · 复杂空间前哨站</text>
+  <text x="376" y="616" font-size="10.5" fill="#854F0B">储藏设施 · 18 名常驻 · 开放贸易</text>
+  <text x="376" y="631" font-size="10.5" fill="#854F0B">以较合理的价格卖本层出现的物资</text>
+  <text x="376" y="646" font-size="10.5" fill="#854F0B">也收人从机器上拆下来的高科技部件</text>
+  <line x1="348" y1="616" x2="364" y2="616" stroke="#B4B2A9" stroke-width="6" />
+
+  <!-- 右侧：出口区 -->
+  <rect x="364" y="672" width="238" height="150" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1" />
+  <text x="376" y="694" font-size="12.5" font-weight="500" fill="#501313">出口 · 全层只此三种</text>
+  <rect x="376" y="704" width="214" height="34" rx="4" fill="#FFFFFF" stroke="#A32D2D" stroke-width="0.8" />
+  <text x="384" y="719" font-size="10.5" fill="#791F1F">稀有的楼梯 → Level 4</text>
+  <text x="384" y="732" font-size="10" fill="#888780">随机出现、非常稀有，但最安全</text>
+  <rect x="376" y="744" width="214" height="34" rx="4" fill="#FFFFFF" stroke="#A32D2D" stroke-width="0.8" />
+  <text x="384" y="759" font-size="10.5" fill="#791F1F">从任意一面墙切出 → Level 4</text>
+  <text x="384" y="772" font-size="10" fill="#888780">不用找楼梯，但切墙本身就是风险</text>
+  <rect x="376" y="784" width="214" height="32" rx="4" fill="#FFFFFF" stroke="#A32D2D" stroke-width="0.8" />
+  <text x="384" y="799" font-size="10.5" fill="#791F1F">坍塌的单元 → Level 217</text>
+  <text x="384" y="811" font-size="10" fill="#888780">只能靠房间塌下来的那处结构</text>
+  <line x1="348" y1="747" x2="364" y2="747" stroke="#B4B2A9" stroke-width="6" />
+
+  <!-- 底部注记 -->
+  <rect x="36" y="828" width="608" height="76" rx="8" fill="#F1EFE8" stroke="#D3D1C7" stroke-width="1" />
+  <text x="52" y="850" font-size="11" fill="#2C2C2A">走廊里只有管道、电缆和机器 —— 源文：实体的活动范围限于房间，<tspan font-weight="500">它们不会在房间之间移动</tspan>，所以走路时是安全的。</text>
+  <text x="52" y="868" font-size="11" fill="#5F5E5A">房间恒温 22°C · 走廊 18°C（通风管网压着温度）；<tspan fill="#185FA5">每间墙上有 Wi-Fi 单元</tspan>，信号强弱不一，走廊里上下浮动 —— 所以这层连得上数据库。</text>
+  <text x="52" y="886" font-size="11" fill="#A32D2D">走廊里布满气体运输管道与铜质电缆，电缆<tspan font-weight="500">真在输电</tspan>：破损或裸露的那几段会伤人。</text>
+  <text x="52" y="900" font-size="10" fill="#888780">房间的位置与走廊的连线为示意图（源文未给平面图，也没有出入口段）；房间种类、物产、威胁、出口全部逐条取自本页正文。</text>
+</svg>

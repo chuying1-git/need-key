@@ -6,8 +6,9 @@
 <meta name="theme-color" content="#05060e" />
 <!-- v15 安全加固：内容安全策略（白名单）。GitHub Pages 发不了 HTTP 头，这里用 meta 下发。
      script/style 必须留 unsafe-inline：本站是单文件内联脚本，去掉整站即废。
-     真正防的是：外部资源来源、object/base/form、以及头像与图片的加载域。 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com https://cdn.bootcdn.net https://lib.baomitu.com https://cdn.staticfile.org; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co https://raw.githubusercontent.com https://cdn.jsdelivr.net; media-src 'self' data: blob: https://cdn.jsdelivr.net https://raw.githubusercontent.com; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' data: blob: https://*.supabase.co wss://*.supabase.co https://cdn.jsdelivr.net https://unpkg.com https://cdn.bootcdn.net https://lib.baomitu.com https://cdn.staticfile.org https://raw.githubusercontent.com; frame-src https://*.app.workbuddy.host; object-src 'none'; base-uri 'self'; form-action 'self';" />
+     真正防的是：外部资源来源、object/base/form、以及头像与图片的加载域。
+     后室模拟器已改为本站自托管（backrooms/ 子目录），frame-src 用 'self' 同源加载。 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com https://cdn.bootcdn.net https://lib.baomitu.com https://cdn.staticfile.org; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co https://raw.githubusercontent.com https://cdn.jsdelivr.net; media-src 'self' data: blob: https://cdn.jsdelivr.net https://raw.githubusercontent.com; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' data: blob: https://*.supabase.co wss://*.supabase.co https://cdn.jsdelivr.net https://unpkg.com https://cdn.bootcdn.net https://lib.baomitu.com https://cdn.staticfile.org https://raw.githubusercontent.com; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';" />
 <title>need key</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8C%3C/text%3E%3C/svg%3E" />
 
@@ -1230,7 +1231,27 @@
   .moves .empty { color: var(--dim-2); font-size: 12px; padding: 6px 2px; font-family: inherit; }
 
   /* ========== 后室页 ========== */
-  .adv-wrap { display: flex; flex-direction: column; height: 100%; gap: 14px; }
+  /* 后室探险页：让 iframe 真正撑满可用高度，不要被 padding 和滚动条压扁。
+     注意：这里必须保留 pageIn 动画（它负责把 opacity 从 0 拉到 1），
+     所以 active 态除了改 display，还要显式跑一遍动画。 */
+  #adventure.page {
+    display: none;
+    overflow: hidden;
+    padding: 22px 26px 26px;
+  }
+  #adventure.page.active {
+    display: flex;
+    flex-direction: column;
+    opacity: 1;
+    transform: none;
+    animation: none;
+  }
+
+  /* 关键：本站 body::after 是一层全屏暗角（z-index:1），会盖在 iframe 上把它压暗。
+     后室页激活时把 iframe 抬到暗角之上，避免整块画面发灰。 */
+  #adventure.page.active .adv-frame { position: relative; z-index: 2; }
+
+  .adv-wrap { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 12px; }
   .adv-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   .adv-head h2 { font-size: 22px; font-weight: 700; }
   .adv-head .btn { margin-left: auto; text-decoration: none; }
@@ -3309,29 +3330,28 @@
           <h2>后室探险模拟器</h2>
           <span class="cnt" style="font-size:11px;color:#5d6579;letter-spacing:.16em">EXTERNAL MODULE</span>
           <a class="btn primary" id="advOpenBtn"
-             href="https://backrooms.yeisu.cn/adventure"
+             href="backrooms/index.html"
              target="_blank" rel="noopener">新标签页打开</a>
         </div>
 
         <div class="adv-frame">
           <iframe
             id="advFrame"
-            src="https://backrooms.yeisu.cn/adventure"
+            src="backrooms/index.html"
             title="后室探险模拟器"
-            referrerpolicy="no-referrer"
             allow="fullscreen; clipboard-write"
             loading="eager">
           </iframe>
           <div class="adv-fallback" id="advFallback" hidden>
             <p>模拟器没能正常载入。</p>
-            <p class="adv-fb-tip">这是外部站点，有时会被浏览器拦截。请点下面的按钮在新标签页打开。</p>
-            <a class="btn primary" href="https://backrooms.yeisu.cn/adventure" target="_blank" rel="noopener">在新标签页打开模拟器</a>
+            <p class="adv-fb-tip">请点下面的按钮在新标签页打开。</p>
+            <a class="btn primary" href="backrooms/index.html" target="_blank" rel="noopener">在新标签页打开模拟器</a>
           </div>
         </div>
 
         <div class="adv-foot">
           <div>来源：<b>趋光号 Lightfighter</b> · 抖音号：<b>83361270650</b></div>
-          <div>操作提示：进入后直接点「出口」推进。如果一直空白或提示被阻止，点右上角「新标签页打开」。</div>
+          <div>操作提示：进入后直接点「出口」推进。如果一直空白，点右上角「新标签页打开」。</div>
         </div>
       </div>
     </section>
@@ -3598,7 +3618,25 @@
     popup.style.pointerEvents = "none";
     mask.style.pointerEvents = "none";
     shell.style.display = "flex";
-    requestAnimationFrame(() => requestAnimationFrame(() => shell.classList.add("in")));
+    // 揭幕动画：双 rAF 让浏览器先渲染一帧，再加 .in 触发过渡。
+    // 兜底两层，避免整站停在 opacity:0：
+    //   1) rAF 可能被后台标签页/无头环境节流 → setTimeout 补一次
+    //   2) CSS transition 需要渲染帧推进，页面不可见时可能不推进 → 700ms 后直接锁死终态
+    let revealed = false;
+    const reveal = () => {
+      if (revealed) return;
+      revealed = true;
+      shell.classList.add("in");
+      shell.style.opacity = "1";
+      shell.style.transform = "none";
+      setTimeout(() => {
+        shell.style.transition = "none";
+        shell.style.opacity = "1";
+        shell.style.transform = "none";
+      }, 700);
+    };
+    requestAnimationFrame(() => requestAnimationFrame(reveal));
+    setTimeout(reveal, 120);
   })();
 
   function unlock() {
@@ -3656,41 +3694,50 @@
   }
 
 
-  /* ================= 后室探险：加载失败自动降级 ================= */
+  /* ================= 后室探险：加载失败自动降级 =================
+     模拟器已自托管在 backrooms/ 子目录（同源），可直接读 contentDocument 判断是否真的渲染出来。 */
   let advTimer = null;
   function initAdventure() {
     const frame = document.getElementById("advFrame");
     const fallback = document.getElementById("advFallback");
     if (!frame || !fallback) return;
 
-    // 已经检测过就不再折腾
-    if (frame.dataset.checked === "1") return;
-    frame.dataset.checked = "1";
-
-    let loaded = false;
-
-    // 一旦真的载入成功（load 事件），就撤销降级提示
-    frame.addEventListener("load", () => {
-      loaded = true;
-      fallback.hidden = true;
-      frame.style.visibility = "";
-    });
-
+    // 轮询检测：直到 root 里出现足够内容，或超时
+    let tries = 0;
+    const MAX_TRIES = 40;   // 40 × 500ms = 20s
     clearTimeout(advTimer);
-    advTimer = setTimeout(() => {
-      if (loaded) return;
-      // 跨域访问 contentWindow.location 会抛错 —— 说明对方页面真的进去了，算成功
-      let entered = false;
+
+    function check() {
+      tries++;
+      let textLen = 0;
+      let ok = false;
       try {
-        entered = !!frame.contentWindow && frame.contentWindow.location.href !== "about:blank";
+        const doc = frame.contentDocument;
+        const root = doc && doc.getElementById("root");
+        if (root) {
+          textLen = (root.innerText || "").trim().length;
+          // 有 50 字以上真实内容就算渲染成功
+          ok = textLen > 50;
+        }
       } catch (e) {
-        entered = true;
+        // 跨域（理论上不会发生，同源）——当作成功，别误伤
+        ok = true;
       }
-      if (!entered) {
+
+      if (ok) {
+        fallback.hidden = true;
+        frame.style.visibility = "";
+        return;
+      }
+      if (tries >= MAX_TRIES) {
         fallback.hidden = false;
-        try { frame.style.visibility = "hidden"; } catch (e) {}
+        frame.style.visibility = "hidden";
+        return;
       }
-    }, 12000);
+      advTimer = setTimeout(check, 500);
+    }
+
+    check();
   }
 
 
