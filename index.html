@@ -1265,6 +1265,25 @@
   }
   .adv-frame iframe { width: 100%; height: 100%; border: 0; display: block; }
 
+  /* iframe 加载失败时的降级提示 */
+  .adv-fallback {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 28px;
+    text-align: center;
+    background: rgba(10, 12, 22, 0.96);
+    color: var(--txt);
+  }
+  .adv-fallback[hidden] { display: none; }
+  .adv-fallback p { font-size: 14px; line-height: 1.8; }
+  .adv-fallback .adv-fb-tip { font-size: 12.5px; color: var(--dim-2); max-width: 420px; }
+  .adv-fallback .btn { margin-top: 6px; }
+
   .adv-foot { font-size: 12.5px; color: var(--dim-2); line-height: 1.9; }
   .adv-foot b { color: var(--dim); font-weight: 600; }
 
@@ -3300,13 +3319,19 @@
             src="https://backrooms.yeisu.cn/adventure"
             title="后室探险模拟器"
             referrerpolicy="no-referrer"
-            sandbox="allow-scripts allow-same-origin allow-forms allow-popups">
+            allow="fullscreen; clipboard-write"
+            loading="eager">
           </iframe>
+          <div class="adv-fallback" id="advFallback" hidden>
+            <p>模拟器没能正常载入。</p>
+            <p class="adv-fb-tip">这是外部站点，有时会被浏览器拦截。请点下面的按钮在新标签页打开。</p>
+            <a class="btn primary" href="https://backrooms.yeisu.cn/adventure" target="_blank" rel="noopener">在新标签页打开模拟器</a>
+          </div>
         </div>
 
         <div class="adv-foot">
           <div>来源：<b>趋光号 Lightfighter</b> · 抖音号：<b>83361270650</b></div>
-          <div>操作提示：这是一个文字冒险类模拟器，进入后直接在页面里点「出口」推进；如果一直空白，点右上角「新标签页打开」。</div>
+          <div>操作提示：进入后直接点「出口」推进。如果一直空白或提示被阻止，点右上角「新标签页打开」。</div>
         </div>
       </div>
     </section>
@@ -3626,6 +3651,46 @@
     }
 
     if (pageId === "chess") initChess();
+
+    if (pageId === "adventure") initAdventure();
+  }
+
+
+  /* ================= 后室探险：加载失败自动降级 ================= */
+  let advTimer = null;
+  function initAdventure() {
+    const frame = document.getElementById("advFrame");
+    const fallback = document.getElementById("advFallback");
+    if (!frame || !fallback) return;
+
+    // 已经检测过就不再折腾
+    if (frame.dataset.checked === "1") return;
+    frame.dataset.checked = "1";
+
+    let loaded = false;
+
+    // 一旦真的载入成功（load 事件），就撤销降级提示
+    frame.addEventListener("load", () => {
+      loaded = true;
+      fallback.hidden = true;
+      frame.style.visibility = "";
+    });
+
+    clearTimeout(advTimer);
+    advTimer = setTimeout(() => {
+      if (loaded) return;
+      // 跨域访问 contentWindow.location 会抛错 —— 说明对方页面真的进去了，算成功
+      let entered = false;
+      try {
+        entered = !!frame.contentWindow && frame.contentWindow.location.href !== "about:blank";
+      } catch (e) {
+        entered = true;
+      }
+      if (!entered) {
+        fallback.hidden = false;
+        try { frame.style.visibility = "hidden"; } catch (e) {}
+      }
+    }, 12000);
   }
 
 
