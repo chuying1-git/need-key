@@ -7,8 +7,8 @@
 <!-- v15 安全加固：内容安全策略（白名单）。GitHub Pages 发不了 HTTP 头，这里用 meta 下发。
      script/style 必须留 unsafe-inline：本站是单文件内联脚本，去掉整站即废。
      真正防的是：外部资源来源、object/base/form、以及头像与图片的加载域。
-     后室模拟器已改为本站自托管（backrooms/ 子目录），frame-src 用 'self' 同源加载。 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com https://cdn.bootcdn.net https://lib.baomitu.com https://cdn.staticfile.org; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co https://raw.githubusercontent.com https://cdn.jsdelivr.net; media-src 'self' data: blob: https://cdn.jsdelivr.net https://raw.githubusercontent.com; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' data: blob: https://*.supabase.co wss://*.supabase.co https://cdn.jsdelivr.net https://unpkg.com https://cdn.bootcdn.net https://lib.baomitu.com https://cdn.staticfile.org https://raw.githubusercontent.com; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';" />
+     后室模拟器改用外链嵌入（backrooms.yeisu.cn/adventure），frame-src 需放行该域名。 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com https://cdn.bootcdn.net https://lib.baomitu.com https://cdn.staticfile.org; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co https://raw.githubusercontent.com https://cdn.jsdelivr.net; media-src 'self' data: blob: https://cdn.jsdelivr.net https://raw.githubusercontent.com; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' data: blob: https://*.supabase.co wss://*.supabase.co https://cdn.jsdelivr.net https://unpkg.com https://cdn.bootcdn.net https://lib.baomitu.com https://cdn.staticfile.org https://raw.githubusercontent.com; frame-src 'self' https://backrooms.yeisu.cn; object-src 'none'; base-uri 'self'; form-action 'self';" />
 <title>need key</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8C%3C/text%3E%3C/svg%3E" />
 
@@ -3330,22 +3330,23 @@
           <h2>后室探险模拟器</h2>
           <span class="cnt" style="font-size:11px;color:#5d6579;letter-spacing:.16em">EXTERNAL MODULE</span>
           <a class="btn primary" id="advOpenBtn"
-             href="backrooms/index.html"
+             href="https://backrooms.yeisu.cn/adventure"
              target="_blank" rel="noopener">新标签页打开</a>
         </div>
 
         <div class="adv-frame">
           <iframe
             id="advFrame"
-            src="backrooms/index.html"
+            src="https://backrooms.yeisu.cn/adventure"
             title="后室探险模拟器"
             allow="fullscreen; clipboard-write"
+            referrerpolicy="no-referrer"
             loading="eager">
           </iframe>
           <div class="adv-fallback" id="advFallback" hidden>
             <p>模拟器没能正常载入。</p>
-            <p class="adv-fb-tip">请点下面的按钮在新标签页打开。</p>
-            <a class="btn primary" href="backrooms/index.html" target="_blank" rel="noopener">在新标签页打开模拟器</a>
+            <p class="adv-fb-tip">原站可能暂时不可用。请点下面的按钮在新标签页打开。</p>
+            <a class="btn primary" href="https://backrooms.yeisu.cn/adventure" target="_blank" rel="noopener">在新标签页打开模拟器</a>
           </div>
         </div>
 
@@ -3695,33 +3696,47 @@
 
 
   /* ================= 后室探险：加载失败自动降级 =================
-     模拟器已自托管在 backrooms/ 子目录（同源），可直接读 contentDocument 判断是否真的渲染出来。 */
+     模拟器是外链（backrooms.yeisu.cn），跨域读不到 contentDocument：
+     - 同源访问时 contentDocument 存在 → 读 #root 判字数
+     - 跨域访问时 contentDocument 为 null（不抛异常）→ 用 load 事件判定 */
   let advTimer = null;
   function initAdventure() {
     const frame = document.getElementById("advFrame");
     const fallback = document.getElementById("advFallback");
     if (!frame || !fallback) return;
 
-    // 轮询检测：直到 root 里出现足够内容，或超时
+    let loaded = false;
+    // 外链能触发 load 就说明对方站点响应了（跨域时这是唯一可用的信号）
+    frame.addEventListener("load", () => {
+      loaded = true;
+      fallback.hidden = true;
+      frame.style.visibility = "";
+    });
+
     let tries = 0;
     const MAX_TRIES = 40;   // 40 × 500ms = 20s
     clearTimeout(advTimer);
 
     function check() {
       tries++;
-      let textLen = 0;
       let ok = false;
+      let crossOrigin = false;
       try {
         const doc = frame.contentDocument;
-        const root = doc && doc.getElementById("root");
-        if (root) {
-          textLen = (root.innerText || "").trim().length;
-          // 有 50 字以上真实内容就算渲染成功
-          ok = textLen > 50;
+        if (doc === null) {
+          // 跨域：读不到内容，只能用 load 事件判断
+          crossOrigin = true;
+          ok = loaded;
+        } else {
+          const root = doc.getElementById("root");
+          if (root) {
+            ok = (root.innerText || "").trim().length > 50;
+          }
         }
       } catch (e) {
-        // 跨域（理论上不会发生，同源）——当作成功，别误伤
-        ok = true;
+        // 跨域异常同样按 load 事件判断
+        crossOrigin = true;
+        ok = loaded;
       }
 
       if (ok) {
@@ -3730,6 +3745,7 @@
         return;
       }
       if (tries >= MAX_TRIES) {
+        // 跨域场景下没等到 load，才判定失败
         fallback.hidden = false;
         frame.style.visibility = "hidden";
         return;
