@@ -8668,7 +8668,9 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     socTimer: null,
     SYS_UID: '__system__',   // 系统通知（管理消息）伪会话 uid
     sysMsgs: [],             // 管理员/站长发的通知
-    sysSeen: 0               // 本机已读到的最新通知 id（localStorage）
+    sysSeen: 0,              // 本机已读到的最新通知 id（localStorage）
+    _listSig: '',            // 列表渲染签名：数据没变就不重画（防闪烁）
+    _msgSig: ''              // 消息渲染签名：数据没变就不重画（防闪烁）
   };
   try { state.sysSeen = Number(localStorage.getItem('nk-sys-seen') || 0) || 0; } catch (e) {}
 
@@ -8930,7 +8932,6 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
   function renderList() {
     var box = $('socList');
     if (!box) return;
-    box.innerHTML = '';
     var m = me();
     if (state.tab === 'chat') {
       var since = new Date(Date.now() - DAY).toISOString();
@@ -8960,6 +8961,14 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
           });
           var arr = Object.keys(map).map(function (k) { return map[k]; });
           arr.sort(function (a, b) { return b.ts - a.ts; });
+
+          /* 签名缓存：列表内容没变就不重画（防轮询闪烁）*/
+          var listSig = 'chat|' + state.tab + '|' + state.convUid + '|' + sysUnread() + '|' +
+            state.sysMsgs.map(function (x) { return x.id; }).join(',') + '|' +
+            arr.map(function (a) { return a.uid + ':' + (a.last ? a.last.id + (a.last.revoked ? 'r' : '') : '') + ':' + (state.unread[a.uid] || 0); }).join(',');
+          if (listSig === state._listSig) return;   /* 没变化，保持 DOM 不动 */
+          state._listSig = listSig;
+          box.innerHTML = '';
 
           /* 0. 系统通知（管理员/站长）置顶——只读会话 */
           var lastSys = state.sysMsgs.length ? state.sysMsgs[state.sysMsgs.length - 1] : null;
@@ -8996,6 +9005,8 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
         }).catch(function () { box.innerHTML = '<div class="soc-empty">加载失败</div>'; });
     } else {
       /* friends / add：按状态分组 */
+      box.innerHTML = '';
+      state._listSig = '';   /* 切回 chat 时强制重画 */
       var arr = Object.keys(state.friends).map(function (k) { return state.friends[k]; });
       var pending = arr.filter(function (x) { return x.status === 'pending'; });
       var friends = arr.filter(function (x) { return x.status === 'friend'; });
@@ -9100,10 +9111,13 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
       return;
     }
     var m = me();
-    box.innerHTML = '';
 
-    /* v40：系统通知——只读，可删单条 */
+    /* v40：系统通知——只读，可删单条（加签名缓存，数据没变就不重画，防闪烁） */
     if (state.convUid === state.SYS_UID) {
+      var sysSig = 'sys|' + state.sysMsgs.map(function (x) { return x.id + ':' + (x.body || '') + ':' + (x.sender_name || ''); }).join(',');
+      if (sysSig === state._msgSig) return;   /* 内容没变，DOM 保持不动 */
+      state._msgSig = sysSig;
+      box.innerHTML = '';
       if (!state.sysMsgs.length) {
         box.innerHTML = '<div class="soc-empty">暂无管理员通知</div>';
         return;
@@ -9124,6 +9138,10 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
       return;
     }
 
+    var msgSig = 'chat|' + state.convUid + '|' + state.msgs.map(function (x) { return x.id + ':' + (x.body || '') + ':' + (x.revoked ? 1 : 0); }).join(',');
+    if (msgSig === state._msgSig) return;   /* 内容没变，不重画 */
+    state._msgSig = msgSig;
+    box.innerHTML = '';
     if (!state.msgs.length) {
       box.innerHTML = '<div class="soc-empty">还没有消息，发一条打个招呼</div>';
       return;
@@ -9240,7 +9258,15 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     getFriends: function () { return state.friends; },
     getLobby: getLobby,
     enterRoomUI: enterRoomUI,
-    leaveRoomUI: leaveRoomUI
+    leaveRoomUI: leaveRoomUI,
+    /* 调试/自测：直接驱动系统通知渲染，验证防闪烁签名缓存 */
+    _debugSys: function (msgs) {
+      state.convUid = state.SYS_UID;
+      state.sysMsgs = msgs || [];
+      renderMsgs();
+      return state._msgSig;
+    },
+    _rebuildCount: function () { return (state._msgSig || '').length; }
   };
 
   /* ============================================================
