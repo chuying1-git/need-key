@@ -1145,6 +1145,68 @@
   }
   .net-row input:focus { border-color: var(--vc, #a9c5d1); }
   .net-roomid { font-size: 12.5px; color: var(--vc, #a9c5d1); font-family: ui-monospace, monospace; }
+
+  /* —— 联机面板：大厅 / 房间 两态 —— */
+  .net-lobby, .net-room { display: flex; flex-direction: column; gap: 10px; }
+  .net-lobby[hidden], .net-room[hidden] { display: none; }
+
+  /* 创建房间：整块可点，标题+副标题 */
+  .net-create {
+    width: 100%; display: flex; flex-direction: column; gap: 3px;
+    align-items: flex-start; text-align: left;
+    padding: 13px 15px; line-height: 1.35;
+  }
+  .net-create .nc-t { font-size: 14px; font-weight: 700; letter-spacing: 0.02em; }
+  .net-create .nc-s { font-size: 11px; font-weight: 400; opacity: 0.72; }
+
+  /* 分隔线：或加入已有房间 */
+  .net-or { display: flex; align-items: center; gap: 10px; font-size: 11px; color: var(--dim-2, #8a93a6); }
+  .net-or::before, .net-or::after { content: ""; flex: 1 1 auto; height: 1px; background: var(--line); }
+  .net-or span { flex: 0 0 auto; }
+
+  .net-join { display: flex; gap: 8px; }
+  .net-join input {
+    flex: 1 1 auto; min-width: 0;
+    padding: 9px 11px; font-size: 12.5px;
+    color: var(--txt); background: rgba(255,255,255,0.04);
+    border: 1px solid var(--line); border-radius: 8px; outline: none;
+    letter-spacing: 0.04em;
+  }
+  .net-join input:focus { border-color: var(--vc, #a9c5d1); }
+  .net-join .btn { flex: 0 0 auto; font-size: 12.5px; padding: 9px 16px; }
+  .net-resume { width: 100%; font-size: 11.5px; padding: 7px 10px; }
+
+  /* 房间号卡片 */
+  .net-roomhead {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 10px 12px; border-radius: 10px;
+    background: rgba(45,129,255,0.08);
+    border: 1px solid rgba(45,129,255,0.24);
+  }
+  .net-roommeta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .net-roomlabel {
+    font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--dim-2, #8a93a6); display: flex; align-items: center; gap: 6px;
+  }
+  .net-seat {
+    font-size: 9.5px; font-weight: 600; letter-spacing: 0.04em;
+    padding: 1px 5px; border-radius: 4px;
+    background: rgba(45,129,255,0.18); color: var(--vc, #a9c5d1);
+    text-transform: none;
+  }
+  .net-seat[hidden] { display: none; }
+  .net-roomhead .net-roomid {
+    font-size: 17px; font-weight: 700; letter-spacing: 0.08em;
+    line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .net-copy { flex: 0 0 auto; font-size: 11.5px; padding: 6px 12px; }
+
+  /* 房间内操作 */
+  .net-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+  .net-actions .btn { flex: 1 1 0; font-size: 12px; padding: 7px 4px; white-space: nowrap; }
+  .net-rematch { width: 100%; font-size: 12px; padding: 8px 10px; }
+  .net-rematch[hidden] { display: none; }
+
   .net-status { font-size: 12px; color: var(--dim-2); line-height: 1.6; }
   .net-diag { font-size: 11px; font-family: ui-monospace, Consolas, monospace; line-height: 1.5; opacity: .85; }
   .net-diag[hidden] { display: none; }
@@ -2644,14 +2706,22 @@
   .moves .empty { color: var(--faint); }
 
   .net-panel { background: var(--bg-sunken); border: 1px solid var(--line); border-radius: 2px; }
-  .net-row input {
+  .net-row input,
+  .net-join input {
     background: var(--bg-sunken);
     border: 1px solid var(--line-strong);
     border-radius: 2px;
     color: var(--ink);
   }
-  .net-row input:focus { border-color: var(--accent); }
+  .net-row input:focus,
+  .net-join input:focus { border-color: var(--accent); }
+  .net-join input::placeholder { color: var(--faint); }
   .net-roomid { color: var(--accent-ink); }
+  .net-roomhead { background: rgba(45,129,255,0.09); border: 1px solid rgba(45,129,255,0.3); border-radius: 2px; }
+  .net-roomlabel { color: var(--faint); }
+  .net-seat { background: rgba(45,129,255,0.22); color: var(--accent-ink); border-radius: 2px; }
+  .net-or { color: var(--faint); }
+  .net-create .nc-s { opacity: 0.66; }
   .net-status { color: var(--faint); }
   .net-diag { color: var(--faint); }
   .net-invites { border-top: 1px solid var(--line); }
@@ -2660,6 +2730,21 @@
   .chess-side .btn { background: transparent; border-color: var(--line-strong); color: var(--ink); }
   .chess-side .btn:hover { background: rgba(233, 237, 244, 0.06); border-color: var(--accent); color: var(--accent-ink); }
   .chess-side .btn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  /* 主按钮 / 危险按钮：不能被 .chess-side .btn 的透明底盖掉 */
+  .chess-side .btn.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    box-shadow: 0 0 20px rgba(45, 129, 255, 0.22);
+  }
+  .chess-side .btn.primary:hover {
+    background: #4a94ff;
+    border-color: #4a94ff;
+    color: #fff;
+    box-shadow: 0 0 28px rgba(45, 129, 255, 0.38);
+  }
+  .chess-side .btn.danger { background: transparent; border-color: rgba(255, 107, 107, 0.42); color: var(--danger); }
+  .chess-side .btn.danger:hover { background: rgba(255, 107, 107, 0.12); border-color: var(--danger); color: var(--danger); }
   .chess-side .kv span { color: var(--faint); }
   .chess-side .kv b { color: var(--ink); }
   .chess-side code { color: var(--accent-ink); background: var(--bg-sunken); }
@@ -3300,26 +3385,41 @@
 
           <!-- 全服联机面板 -->
           <div class="net-panel" id="netPanel" hidden>
-            <div class="net-row">
-              <button class="btn primary" id="btnNetCreate">创建房间</button>
-              <button class="btn" id="btnNetInvite">发全服邀请</button>
+            <!-- ① 大厅态：还没进房间 -->
+            <div class="net-lobby" id="netLobby">
+              <button class="btn primary net-create" id="btnNetCreate" type="button">
+                <span class="nc-t">创建房间</span>
+                <span class="nc-s">开一桌，把房间号发给对手</span>
+              </button>
+              <div class="net-or"><span>或加入已有房间</span></div>
+              <div class="net-join">
+                <input id="netRoomInput" placeholder="粘贴房间 ID" autocomplete="off" spellcheck="false" />
+                <button class="btn" id="btnNetJoin" type="button">加入</button>
+              </div>
+              <button class="btn ghost net-resume" id="btnNetResume" type="button" hidden>恢复上次对局</button>
             </div>
-            <div class="net-row">
-              <input id="netRoomInput" placeholder="输入房间 ID 加入" />
-              <button class="btn" id="btnNetJoin">加入</button>
+
+            <!-- ② 房间态：已在房间里 -->
+            <div class="net-room" id="netRoomBox" hidden>
+              <div class="net-roomhead">
+                <div class="net-roommeta">
+                  <span class="net-roomlabel">房间号<b class="net-seat" id="netSeat" hidden></b></span>
+                  <span class="net-roomid" id="netRoomId">—</span>
+                </div>
+                <button class="btn net-copy" id="btnNetCopy" type="button" title="复制房间号">复制</button>
+              </div>
+              <div class="net-pres" id="netPres">
+                <span class="pdot" id="netPresDot"></span>
+                <span id="netPresText">等待对手…</span>
+              </div>
+              <div class="net-actions">
+                <button class="btn" id="btnNetInvite" type="button">发全服邀请</button>
+                <button class="btn ghost" id="btnNetDraw" type="button">求和</button>
+                <button class="btn danger" id="btnNetResign" type="button">认输</button>
+              </div>
+              <button class="btn ghost net-rematch" id="btnNetRematch" type="button" hidden>再来一局</button>
             </div>
-            <div class="net-roomid" id="netRoomId">房间：—</div>
-            <div class="net-pres" id="netPres" hidden>
-              <span class="pdot" id="netPresDot"></span>
-              <span id="netPresText">等待对手…</span>
-            </div>
-            <div class="net-row net-row3">
-              <button class="btn ghost" id="btnNetResume" hidden>恢复上次对局</button>
-              <button class="btn ghost" id="btnNetCopy">复制 ID</button>
-              <button class="btn ghost" id="btnNetResign">认输</button>
-              <button class="btn ghost" id="btnNetDraw">求和</button>
-              <button class="btn ghost" id="btnNetRematch">再来一局</button>
-            </div>
+
             <div class="net-status" id="netStatus">未连接。创建房间或输入 ID 加入。需登录。</div>
             <div class="net-diag" id="netDiag" hidden></div>
             <div class="chat-box" id="netChatBox" hidden>
@@ -5567,7 +5667,9 @@
       st.orientation = seat === "a" ? "white" : "black";
       if (r && r.text) { netRes = r; st.over = true; }
       var rid = $("#netRoomId");
-      if (rid) rid.textContent = "房间：" + room + "（你是" + (seat === "a" ? "白方" : "黑方") + "）";
+      if (rid) rid.textContent = room;
+      var sEl = document.getElementById("netSeat");
+      if (sEl) { sEl.textContent = seat === "a" ? "白方" : "黑方"; sEl.hidden = false; }
       modeLabel.textContent = "全服联机 · " + (seat === "a" ? "白方" : "黑方");
       netStatus(netRes && netRes.text ? ("这局已结束：" + netRes.text + "，可点「再来一局」") : "已进入房间 " + room + "。", "ok");
       saveRoom(room, seat);
@@ -5723,18 +5825,28 @@
     }
     function updateNetButtons() {
       var inRoom = st.mode === "net" && !!netRoom;
-      ["btnNetCopy", "btnNetResign", "btnNetDraw", "btnNetRematch"].forEach(function (id) {
-        var b = document.getElementById(id);
-        if (b) b.style.display = inRoom ? "" : "none";
-      });
+
+      /* 两态切换：大厅 / 房间 */
+      var lobby = document.getElementById("netLobby");
+      if (lobby) lobby.hidden = inRoom;
+      var roomBox = document.getElementById("netRoomBox");
+      if (roomBox) roomBox.hidden = !inRoom;
+
+      /* 房间内按钮仅在房内出现；「再来一局」只在已分胜负时出现 */
+      var rm = document.getElementById("btnNetRematch");
+      if (rm) rm.hidden = !(inRoom && netRes && netRes.text);
+
       var db = document.getElementById("btnNetDraw");
       if (db && inRoom) db.textContent = (netOffer && !(netRes && netRes.text)) ? "接受和棋" : "求和";
+
       var rb = document.getElementById("btnNetResume");
       if (rb) rb.hidden = !(loadSavedRoom() && !inRoom);
       var box = document.getElementById("netChatBox");
       if (box) box.hidden = !inRoom;
       var pres = document.getElementById("netPres");
       if (pres) pres.hidden = !inRoom;
+      var seat = document.getElementById("netSeat");
+      if (seat && !inRoom) seat.hidden = true;
       var diag = document.getElementById("netDiag");
       if (diag && !inRoom) diag.hidden = true;
       if (inRoom) { renderNetDiag(); updatePeerTimer(); }
@@ -5752,7 +5864,9 @@
       peerOnline = false; peerSeenAt = 0;
       try { localStorage.removeItem(NET_K); } catch (e) {}
       var rid = document.getElementById("netRoomId");
-      if (rid) rid.textContent = "房间：—";
+      if (rid) rid.textContent = "—";
+      var s0 = document.getElementById("netSeat");
+      if (s0) { s0.hidden = true; s0.textContent = ""; }
       var box = document.getElementById("netInvites");
       if (box) box.hidden = true;
       clearChatLog();
