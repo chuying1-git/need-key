@@ -3742,6 +3742,16 @@
 
 <div id="toast" role="status" aria-live="polite"></div>
 
+<!-- 封号拦截页（403 Forbidden）：被封账号直接看到此页，不回登录框 -->
+<div class="ban-screen" id="banScreen" hidden>
+  <div class="ban-card">
+    <div class="ban-code">403</div>
+    <div class="ban-title">禁止访问 · Forbidden</div>
+    <div class="ban-reason" id="banReason">此账号已被站长封禁</div>
+    <div class="ban-foot">你没有权限访问本站。若认为处理有误，请联系站长。<br />（本页由系统自动弹出，无法在站内绕过）</div>
+  </div>
+</div>
+
 <!-- ========== 全局账号入口（v12：开头密码移除后，登录/注册改在这里常驻） ========== -->
 <div class="acct-pill" id="acctPill">
   <button class="btn acct-btn" id="acctOpen">登录 / 注册</button>
@@ -6982,6 +6992,11 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
   }
 
   function openModal(m) {
+    /* 封号拦截中：任何登录/注册弹窗都拦回 403，不让换号绕过 */
+    if (window.__banScreen && window.__banScreen.isLocked()) {
+      var el0 = document.getElementById("banScreen"); if (el0) el0.hidden = false;
+      return;
+    }
     if (authPane) authPane.hidden = false;
     if (profPane) profPane.hidden = true;
     mode = m; setTab(m);
@@ -7618,24 +7633,43 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
   /* ---------- v19：封号即时生效 ----------
      封禁记录存在 public.bans 表（公开可读，只有管理函数能写）。
      比 app_metadata 可靠：不依赖 JWT 刷新，最长 30 秒内必然踢出。 */
-  function kickBanned(reason) {
-    const why = String(reason || "违反社区规则");
-    try { if (client) client.auth.signOut().catch(function () {}); } catch (e) {}
+  var bannedLock = false;   /* 封号拦截中：任何登录入口都拦回 403，防止换号绕过 */
+  var bannedUid = "";       /* 被封账号 uid：用于定期封到期/解封后自动解除 403 */
+  function showBanScreen(reason) {
+    bannedLock = true;
+    if (currentUser && currentUser.id) bannedUid = currentUser.id;
+    var why = String(reason || "违反社区规则");
+    try { if (client && currentUser) client.auth.signOut().catch(function () {}); } catch (e) {}
     currentUser = null; currentName = ""; currentAva = "";
     refreshAccount();
-    if (modal.hidden) openModal("login");
-    msg("此账号已被站长封禁：" + why, "err");
+    try { closeModal && closeModal(); } catch (e) {}
+    var el = document.getElementById("banScreen");
+    var rs = document.getElementById("banReason");
+    if (rs) rs.textContent = "此账号已被站长封禁：" + why;
+    if (el) el.hidden = false;
   }
+  function kickBanned(reason) { showBanScreen(reason); }
+  window.__banScreen = { show: showBanScreen, isLocked: function () { return bannedLock; } };
   function checkBan() {
-    if (!client || !currentUser) return;
-    client.from("bans").select("reason,expires_at").eq("uid", currentUser.id).maybeSingle()
+    if (!client) return;
+    /* 被踢后 currentUser 已清空：继续用 bannedUid 查解封，让 403 能自动消失 */
+    var uid = (currentUser && currentUser.id) || (bannedLock ? bannedUid : "");
+    if (!uid) return;
+    client.from("bans").select("reason,expires_at").eq("uid", uid).maybeSingle()
       .then(function (res) {
-        if (!res || !res.data) return;
-        /* v25：定期封禁到期即视为已解封，不再踢 */
-        var exp = res.data.expires_at ? Date.parse(res.data.expires_at) : 0;
-        if (exp && exp <= Date.now()) return;
-        kickBanned(res.data.reason);
+        var data = res && res.data;
+        /* 已解封（无记录）或定期封到期 → 解除 403 拦截 */
+        if (!data) { if (bannedLock && uid === bannedUid) unlockBan(); return; }
+        var exp = data.expires_at ? Date.parse(data.expires_at) : 0;
+        if (exp && exp <= Date.now()) { if (bannedLock && uid === bannedUid) unlockBan(); return; }
+        if (!bannedLock) kickBanned(data.reason);   /* 仍在封期：踢 */
       }).catch(function () {});
+  }
+  function unlockBan() {
+    bannedLock = false; bannedUid = "";
+    var el = document.getElementById("banScreen"); if (el) el.hidden = true;
+    /* 自动解除后弹出登录框，方便重新登录 */
+    try { openModal("login"); msg("封禁已解除，请重新登录", "ok"); } catch (e) {}
   }
   /* v40：封号即时——3 秒轮询（原来 30 秒太久）+ Realtime 订阅兜底（wss 通就秒级） */
   setInterval(checkBan, 3000);
