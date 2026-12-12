@@ -5443,6 +5443,7 @@
     var netResSetAt = 0;          // 已处理过的最新 res 时间戳
     var peerOnline = false;       // Realtime presence：对手是否在场
     var peerSeenAt = 0;           // 最后一次看到对手那边动静
+    var peerSeatFilled = false;   // v42：对手座位是否有人（在线灯的前提，Realtime 关闭后用座位判断）
     var NET_K = "nk-net-room";    // localStorage：断线重连用的房间信息
     var NET_MV = "nk-net-lastmv"; // localStorage：我最后落子时间（判断谁在等局面）
 
@@ -5737,9 +5738,15 @@
       var txt = document.getElementById("netPresText");
       if (!dot || !txt) return;
       if (st.mode !== "net" || !netRoom) { dot.className = "pdot"; txt.textContent = ""; return; }
-      var online = peerOnline || (peerSeenAt > 0 && Date.now() - peerSeenAt < 45000);
+      /* v42：对手座位空着 → 一定显示等待，绝不能亮绿灯。
+         座位有人且近期有对方的真实动静（走子/聊天）→ 才算在线。
+         不再拿 updated_at（自己写盘也会刷新）当在线依据，避免误亮。 */
+      var recentlyActive = peerSeenAt > 0 && (Date.now() - peerSeenAt < 45000);
+      var online = peerSeatFilled && (peerOnline || recentlyActive);
       dot.className = "pdot " + (online ? "on" : "off");
-      txt.textContent = online ? "对手在线" : "等待对手…（未上线或已断线）";
+      if (!peerSeatFilled) txt.textContent = "等待对手加入…";
+      else if (online) txt.textContent = "对手在线";
+      else txt.textContent = "对手暂未活动（可能已离开）";
     }
 
     /* 聊天：Realtime broadcast，不落库 */
@@ -5941,6 +5948,7 @@
       var r = resOf(row);
       netResSetAt = (r && r.setAt) || Date.now();
       peerOnline = false; peerSeenAt = 0;
+      peerSeatFilled = !!(row && String(netMyVid === "a" ? (row.player_b || "") : (row.player_a || "")).trim());
       if (row && row.state && row.state.fen) {
         try {
           if (row.state.history && row.state.history.length) {
@@ -6152,7 +6160,7 @@
       if (st.mode !== "net") return;
       netUnsubscribe();
       netRoom = null; netMyVid = null; netRes = null; netOffer = null; netResSetAt = 0;
-      peerOnline = false; peerSeenAt = 0;
+      peerOnline = false; peerSeenAt = 0; peerSeatFilled = false;
       try { localStorage.removeItem(NET_K); } catch (e) {}
       var rid = document.getElementById("netRoomId");
       if (rid) rid.textContent = "—";
@@ -6228,10 +6236,18 @@
           netLastPollAt = Date.now();
           netRemotePly = (row.state && row.state.history) ? row.state.history.length : 0;
           netRemoteAt = row.updated_at || null;
-          /* 对面在线判活：远端动静要明显晚于"我最后一次写"（我自己的走子也会刷新 updated_at，不能误判），
-             或者手数真的变多（applyRemoteSnapshot 里会记） */
-          var rt = row.updated_at ? Date.parse(row.updated_at) : 0;
-          if (rt && rt > (netLastWriteAt || 0) + 3000 && Date.now() - rt < 45000) { peerSeenAt = Date.now(); }
+          /* v42：对手座位是否有人 —— 在线灯的前提。
+             我坐 a 看 player_b，我坐 b 看 player_a。 */
+          var otherSeat = netMyVid === "a" ? "player_b" : "player_a";
+          var filled = !!String(row[otherSeat] || "").trim();
+          if (filled && !peerSeatFilled) {
+            /* 对手刚占座 → 对方还在，算一次活跃 */
+            peerSeenAt = Date.now();
+          }
+          peerSeatFilled = filled;
+          updatePeerTimer();
+          /* 不再用 updated_at 判在线：自己创建/加入/走子都会刷新它，会误亮绿灯。
+             对手真实动静只在 applyRemoteSnapshot 采纳对方走子、收到对方聊天时记 peerSeenAt。 */
           /* 补推：之前有走子写失败且本地不比远端旧 → 重推本地局面 */
           if (netSyncPending) {
             if (st.game.history().length >= netRemotePly) { syncNetState(); }
