@@ -8892,6 +8892,8 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
   function deleteConv() {
     var c = sb(), m = me(), uid = state.convUid;
     if (!c || !m.uid || !uid) return;
+    /* 系统通知不是真实 uuid，不能当普通对话删；只能逐条删 */
+    if (uid === state.SYS_UID) { toast('系统通知请点单条消息下的「删除」'); return; }
     if (!confirm('删除与「' + state.convName + '」的对话？对方那边的消息不受影响。')) return;
     c.from('dm_messages').delete()
       .or('and(sender.eq.' + m.uid + ',receiver.eq.' + uid + '),and(sender.eq.' + uid + ',receiver.eq.' + m.uid + ')')
@@ -9062,6 +9064,7 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     state.convAvatar = avatar || '';
     $('socMainHead').hidden = false;
     $('socCompose').hidden = false;
+    var dc = $('socDelConv'); if (dc) dc.hidden = false;   /* 普通对话：显示删除对话 */
     $('socHeadName').textContent = state.convName;
     $('socHeadAva').innerHTML = avaHTML(state.convName, state.convAvatar);
     loadFriends(function () {
@@ -9080,6 +9083,7 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     state.convName = '系统通知';
     $('socMainHead').hidden = false;
     $('socCompose').hidden = true;   /* 单向：成员不能回复 */
+    var dc0 = $('socDelConv'); if (dc0) dc0.hidden = true;   /* 系统通知：隐藏删除对话（只能逐条删） */
     $('socHeadName').textContent = '系统通知';
     $('socHeadAva').innerHTML = '📢';
     var q = $('socQuota'); if (q) q.hidden = true;
