@@ -3629,6 +3629,7 @@
                 <button class="btn" id="btnNetInvite" type="button">发全服邀请</button>
                 <button class="btn ghost" id="btnNetDraw" type="button">求和</button>
                 <button class="btn danger" id="btnNetResign" type="button">认输</button>
+                <button class="btn ghost" id="btnNetLeave" type="button" title="离开房间并清掉座位，房间会从大厅消失">退出房间</button>
               </div>
               <button class="btn ghost net-rematch" id="btnNetRematch" type="button" hidden>再来一局</button>
             </div>
@@ -6166,6 +6167,27 @@
       try { if (window.__soc && window.__soc.leaveRoomUI) window.__soc.leaveRoomUI(); } catch (e) {}
     }
 
+    /* v41：退出房间——同时把数据库里的座位/房间清掉，避免旧房间残留在大厅 */
+    function netLeave() {
+      if (st.mode !== "net" || !netRoom) { stopNet(); return; }
+      if (!window.confirm("退出房间「" + netRoom + "」？房间会从大厅移除。")) return;
+      var c = sbClient();
+      var room = netRoom, seat = netMyVid;
+      if (c) {
+        if (seat === "a") {
+          /* 房主退出：整间删除（对方若在对局会收到房间消失，重连时提示） */
+          c.from("chess_games").delete().eq("id", room).then(function () {}).catch(function () {});
+        } else {
+          /* 黑方退出：清空自己的座位，房间回到等待态 */
+          c.from("chess_games").update({ player_b: "", status: "waiting", updated_at: new Date().toISOString() })
+            .eq("id", room).then(function () {}).catch(function () {});
+        }
+      }
+      stopNet();
+      netStatus("已退出房间「" + room + "」。", "");
+      try { if (window.__soc && window.__soc.renderLobby) window.__soc.renderLobby(); } catch (e) {}
+    }
+
     /* ---- 按钮绑定 ---- */
     $("#btnNet").addEventListener("click", startNet);
     $("#btnNetCreate").addEventListener("click", netCreate);
@@ -6175,6 +6197,7 @@
     $("#btnNetCopy").addEventListener("click", copyRoomId);
     $("#btnNetResign").addEventListener("click", sendResign);
     $("#btnNetDraw").addEventListener("click", sendDraw);
+    if ($("#btnNetLeave")) $("#btnNetLeave").addEventListener("click", netLeave);
     $("#btnNetRematch").addEventListener("click", sendRematch);
     $("#btnNetChatSend").addEventListener("click", sendChat);
     var netChatInEl = document.getElementById("netChatInput");
@@ -9286,6 +9309,7 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     avaHTML: avaHTML,
     getFriends: function () { return state.friends; },
     getLobby: getLobby,
+    renderLobby: renderLobby,
     enterRoomUI: enterRoomUI,
     leaveRoomUI: leaveRoomUI,
     /* 调试/自测：直接驱动系统通知渲染，验证防闪烁签名缓存 */
@@ -9301,9 +9325,12 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
   /* ============================================================
      联机大厅：列出全服所有房间（ chess_games ）
      ============================================================ */
+  var LOBBY_MAX_AGE = 24 * 3600 * 1000;   /* 房间超过 24 小时算僵尸，不在大厅显示 */
   function getLobby(cb) {
     var c = sb(); if (!c) { if (cb) cb([]); return; }
-    c.from('chess_games').select('id,host,player_a,player_b,status,created_at')
+    var since = new Date(Date.now() - LOBBY_MAX_AGE).toISOString();
+    c.from('chess_games').select('id,host,player_a,player_b,status,created_at,updated_at')
+      .gte('created_at', since)
       .order('created_at', { ascending: false }).limit(50)
       .then(function (res) { if (cb) cb(res.data || []); })
       .catch(function () { if (cb) cb([]); });
