@@ -2818,11 +2818,16 @@
   .frog-pad .fp-face svg { width: 26px; height: 26px; display: block; }
   .frog-pad:hover .fp-face { opacity: 1; }
 
-  /* 头像剪影 */
-  .pf-ava svg,
-  #acctAva svg {
+  /* 头像剪影：必须有固定尺寸，否则 width:100% 在无固定宽高容器里会撑成全屏巨大头像 */
+  .pf-ava svg {
     width: 100%;
     height: 100%;
+    display: block;
+    stroke: var(--muted);
+  }
+  #acctAva svg {
+    width: 18px;
+    height: 18px;
     display: block;
     stroke: var(--muted);
   }
@@ -6981,7 +6986,7 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
       logoutBtn.hidden = false;
       whoEl.textContent = currentName;
       if (gOpen) gOpen.hidden = true;
-      if (gAva) { gAva.hidden = false; setAvaHTML(gAva, "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"square\"><circle cx=\"12\" cy=\"9\" r=\"3.4\"/><path d=\"M5.5 20c0-3.6 2.9-5.6 6.5-5.6s6.5 2 6.5 5.6\"/></svg>"); }
+      if (gAva) { gAva.hidden = false; setAvaHTML(gAva, "<svg width=\"64\" height=\"64\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"square\" style=\"display:block;max-width:100%;max-height:100%\"><circle cx=\"12\" cy=\"9\" r=\"3.4\"/><path d=\"M5.5 20c0-3.6 2.9-5.6 6.5-5.6s6.5 2 6.5 5.6\"/></svg>"); }
       if (gAvaWrap) gAvaWrap.hidden = false;
       if (gWho) { gWho.hidden = false; gWho.textContent = currentName; }
       if (gOut) gOut.hidden = false;
@@ -7084,7 +7089,7 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
 
   /* ---------- v13：个人主页渲染 + 操作 ---------- */
   function renderProfile() {
-    setAvaHTML(pfAva, "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"square\"><circle cx=\"12\" cy=\"9\" r=\"3.4\"/><path d=\"M5.5 20c0-3.6 2.9-5.6 6.5-5.6s6.5 2 6.5 5.6\"/></svg>");
+    setAvaHTML(pfAva, "<svg width=\"64\" height=\"64\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"square\" style=\"display:block;max-width:100%;max-height:100%\"><circle cx=\"12\" cy=\"9\" r=\"3.4\"/><path d=\"M5.5 20c0-3.6 2.9-5.6 6.5-5.6s6.5 2 6.5 5.6\"/></svg>");
     if (pfName) pfName.textContent = currentName || "—";
     if (pfSub) pfSub.textContent = "改头像/昵称后，下次提交成绩会同步排行榜";
     if (pfNameIn) pfNameIn.value = currentName || "";
@@ -8226,11 +8231,11 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     if (url) {
       var im = document.createElement("img");
       im.alt = ""; im.referrerPolicy = "no-referrer";
-      im.addEventListener("error", function () { box.innerHTML = "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"square\"><circle cx=\"12\" cy=\"9\" r=\"3.4\"/><path d=\"M5.5 20c0-3.6 2.9-5.6 6.5-5.6s6.5 2 6.5 5.6\"/></svg>"; });
+      im.addEventListener("error", function () { box.innerHTML = "<svg width=\"64\" height=\"64\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"square\" style=\"display:block;max-width:100%;max-height:100%\"><circle cx=\"12\" cy=\"9\" r=\"3.4\"/><path d=\"M5.5 20c0-3.6 2.9-5.6 6.5-5.6s6.5 2 6.5 5.6\"/></svg>"; });
       im.src = url;
       box.appendChild(im);
     } else {
-      box.innerHTML = "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"square\"><circle cx=\"12\" cy=\"9\" r=\"3.4\"/><path d=\"M5.5 20c0-3.6 2.9-5.6 6.5-5.6s6.5 2 6.5 5.6\"/></svg>";
+      box.innerHTML = "<svg width=\"64\" height=\"64\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"square\" style=\"display:block;max-width:100%;max-height:100%\"><circle cx=\"12\" cy=\"9\" r=\"3.4\"/><path d=\"M5.5 20c0-3.6 2.9-5.6 6.5-5.6s6.5 2 6.5 5.6\"/></svg>";
     }
     return box;
   }
