@@ -1875,6 +1875,36 @@
   .at-ops { display: flex; gap: 6px; white-space: nowrap; }
   .admin-table .btn { font-size: 11.5px; padding: 6px 10px; }
   @media (max-width: 640px) { .admin-table { min-width: 620px; } }
+
+  /* ===== v39：管理后台 · 分类目录 / 同设备归组 / 私有备注 =====
+     全部只存本机 localStorage，不上传服务器 —— 换设备或清缓存会丢，
+     换来的是"绝对只有站长自己看得到"。 */
+  .adv-grp td { background: rgba(255,255,255,0.045); border-bottom: 1px solid var(--line); padding: 0 !important; }
+  .adv-grp-head { display: flex; align-items: center; gap: 8px; padding: 9px 12px; cursor: pointer; user-select: none; font-size: 12.5px; font-weight: 700; color: var(--txt); }
+  .adv-grp-head:hover { background: rgba(255,255,255,0.04); }
+  .adv-arrow { display: inline-block; width: 11px; color: var(--dim); transition: transform .12s ease; }
+  .adv-grp.closed .adv-arrow { transform: rotate(-90deg); }
+  .adv-grp-n { font-size: 11px; font-weight: 400; color: var(--dim-2); }
+  .adv-grp-kind { font-size: 10px; padding: 1px 7px; border-radius: 999px; background: rgba(45,129,255,0.16); color: #7fb0ff; white-space: nowrap; }
+  .adv-grp-kind.manual { background: rgba(52,211,153,0.15); color: #34d399; }
+  .adv-grp-kind.none { background: rgba(255,255,255,0.06); color: var(--dim); }
+  .adv-note-in { width: 100%; min-width: 108px; background: rgba(255,255,255,0.04); border: 1px solid transparent; border-radius: 7px; color: var(--txt); font-size: 11.5px; padding: 5px 8px; font-family: inherit; }
+  .adv-note-in::placeholder { color: var(--dim-2); }
+  .adv-note-in:hover { border-color: var(--line); }
+  .adv-note-in:focus { outline: none; border-color: rgba(45,129,255,0.55); background: rgba(255,255,255,0.07); }
+  .adv-note-in.has { color: #ffd479; background: rgba(255,212,121,0.08); }
+  .adv-cat-sel { max-width: 128px; background: rgba(255,255,255,0.04); border: 1px solid transparent; border-radius: 7px; color: var(--txt); font-size: 11.5px; padding: 5px 6px; font-family: inherit; cursor: pointer; }
+  .adv-cat-sel:hover { border-color: var(--line); }
+  .adv-cat-sel:focus { outline: none; border-color: rgba(45,129,255,0.55); }
+  .adv-cat-sel option { background: #14161c; color: var(--txt); }
+  .adv-cats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .adv-cat-chip { display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 12px; color: var(--txt); background: rgba(255,255,255,0.03); }
+  .adv-cat-chip .x { cursor: pointer; color: var(--dim); font-size: 14px; line-height: 1; }
+  .adv-cat-chip .x:hover { color: #f87171; }
+  .adv-cat-chip .nm { cursor: pointer; }
+  .adv-cat-chip .nm:hover { color: #7fb0ff; }
+  .adv-pv { font-size: 11.5px; color: var(--dim); line-height: 1.6; }
+
   /* v22：全局 hidden 兜底——任何 display:flex/grid 元素设了 hidden 都必须真隐藏
      （此前 .nav-item 的 display:flex 就顶掉了 hidden 属性，导致隐藏失效） */
   [hidden] { display: none !important; }
@@ -3189,12 +3219,24 @@
 
         <div id="adminContent" hidden>
           <div class="admin-bar">
-            <input type="text" id="adminQ" placeholder="搜索昵称 / 邮箱 / ID" />
+            <input type="text" id="adminQ" placeholder="搜索昵称 / 邮箱 / ID / 备注" />
             <button class="btn" id="adminRefresh">刷新</button>
             <button class="btn ghost" id="adminOnlyBan">只看已封</button>
+            <button class="btn ghost" id="adminGroup">归组：开</button>
+            <button class="btn ghost" id="adminCatsBtn">分类…</button>
             <button class="btn ghost" id="adminExit">退出管理</button>
           </div>
-          <div class="admin-note">共 <b id="adminTotal">0</b> 个注册账号，其中已封 <b id="adminBanned">0</b> 个。「封号」= 永久（可随时解封）；「定期」= 输入小时数，到期自动解封。密码为单向哈希存储，任何人都看不到明文，只能重置。<b>站长账号受保护，任何人（含站长本人）都无法对其操作。</b></div>
+          <div class="admin-note">共 <b id="adminTotal">0</b> 个注册账号，其中已封 <b id="adminBanned">0</b> 个。「封号」= 永久（可随时解封）；「定期」= 输入小时数，到期自动解封。密码为单向哈希存储，任何人都看不到明文，只能重置。<b>站长账号受保护，任何人（含站长本人）都无法对其操作。</b><br /><b>分类、备注只存在你这台电脑的浏览器里</b>（不上传服务器），所以只有你能看见；换设备或清浏览器缓存会丢失。</div>
+          <div class="admin-sec" id="adminCatSec" hidden>
+            <div class="admin-sech">分类目录（仅本机可见 · 可把账号归到同一目录）</div>
+            <div class="pf-row">
+              <input id="adminCatIn" type="text" maxlength="24" placeholder="新分类名称，如：同事 / 我自己的小号 / 测试机" />
+              <button class="btn primary pf-mini" id="adminCatAdd" type="button">新建分类</button>
+              <button class="btn ghost pf-mini" id="adminCatClearAll" type="button">清空本机数据</button>
+            </div>
+            <div class="adv-cats" id="adminCatList"></div>
+            <p class="adv-pv" style="margin-top:10px;">点分类名可重命名，点 × 删除（里面账号退回自动归组）。账号行的「归类」下拉框可直接选分类。<br />「同一设备」分组来自前台上报的设备号；要启用它，需先在 Supabase 建好 device_users 表（SQL 见交付说明）。</p>
+          </div>
           <div class="admin-sec" id="adminRoleSec" hidden>
             <div class="admin-sech">任命管理员（填昵称 / 邮箱 / ID，对方下次刷新即可进后台）</div>
             <div class="pf-row">
@@ -3208,7 +3250,7 @@
             <table class="admin-table">
               <thead>
                 <tr>
-                  <th>头像</th><th>昵称</th><th>邮箱</th><th>ID</th><th>注册时间</th><th>状态</th><th>封禁</th><th>操作</th>
+                  <th>头像</th><th>昵称</th><th>邮箱</th><th>ID</th><th>注册时间</th><th>状态</th><th>封禁</th><th>归类</th><th>备注（仅你可见）</th><th>操作</th>
                 </tr>
               </thead>
               <tbody id="adminList"></tbody>
@@ -7096,6 +7138,43 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     return br + " · " + os;
   }
 
+  /* ===== v39：账号 ↔ 设备 对照表 =====
+     管理后台要按「同一设备」把账号归到一个目录，必须知道"谁在哪台机器上登录过"。
+     每台设备一个稳定 device 号（存本机 localStorage），登录后写一行 (device, uid)。
+     注意：这是匿名可写表，只用于归类展示，不参与任何权限判定。
+     表没建也不影响网站运行 —— 上报失败只是 console 一条警告。 */
+  var LS_DEVICE = "nk-device-id";
+  var devId = "";
+  try { devId = localStorage.getItem(LS_DEVICE) || ""; } catch (e) { devId = ""; }
+  if (!devId) {
+    devId = "d-" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+    try { localStorage.setItem(LS_DEVICE, devId); } catch (e) {}
+  }
+  var lastDevUid = "";      /* 避免每 5s 重复写同一行 */
+
+  function reportDevice() {
+    if (!client || !currentUser) return;
+    var uid = currentUser.id;
+    if (!uid || uid === lastDevUid) return;
+    lastDevUid = uid;
+    var row = {
+      device: devId,
+      uid: uid,
+      label: deviceLabel(),
+      name: String(currentName || currentUser.email || "").slice(0, 24),
+      last_seen: new Date().toISOString()
+    };
+    /* 主键 (device, uid)：同一台设备同一账号只留一行，登录时刷新时间 */
+    client.from("device_users").upsert(row, { onConflict: "device,uid" })
+      .then(function (res) {
+        if (res.error) {
+          lastDevUid = "";    /* 失败就允许下次再试 */
+          console.warn("[device] 上报失败（建表后自动生效）", res.error.message);
+        }
+      })
+      .catch(function () { lastDevUid = ""; });
+  }
+
   function beatVisitor() {
     if (!client) return;
     /* 账号名：优先当前登录的 Supabase 账号，其次本地存档，否则匿名 */
@@ -7114,6 +7193,7 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
         if (res.error) console.warn("[visitors] 心跳失败", res.error.message);
       })
       .catch(function () {});
+    reportDevice();
   }
 
   /* 拉取全部访问过的人（不限时间，按 last_seen 倒序） */
@@ -7213,6 +7293,137 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
   var users = [];        /* 云端返回的名单 */
   var myRole = "";       /* v27：owner / staff / ""（由服务端裁定，不信前端自报） */
   var onlyBan = false;
+
+  /* ===== v39：分类目录 / 同设备归组 / 私有备注 =====
+     全部存本机 localStorage，一条都不上传 —— 只有站长这台电脑能看到。
+     代价：换设备、清缓存、隐私模式都会丢；这样做换来的是绝不外泄。 */
+  var groupBtn = $("adminGroup"), catsBtn = $("adminCatsBtn"), catSec = $("adminCatSec");
+  var catIn = $("adminCatIn"), catAddBtn = $("adminCatAdd"), catList = $("adminCatList"), catClearAll = $("adminCatClearAll");
+
+  var LS_CATS = "nk-adv-cats", LS_MAP = "nk-adv-map", LS_NOTES = "nk-adv-notes";
+  var LS_GRP = "nk-adv-grp", LS_DEV = "nk-adv-dev", LS_COL = "nk-adv-col";
+
+  function lsGet(k, d) {
+    try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; }
+  }
+  function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+
+  var cats = lsGet(LS_CATS, []);        /* [{id,name}] 自定义分类 */
+  var catMap = lsGet(LS_MAP, {});       /* uid -> catId  手工归类 */
+  var notes = lsGet(LS_NOTES, {});      /* uid -> 备注文字 */
+  var collapsed = lsGet(LS_COL, {});    /* 分组键 -> 是否折叠 */
+  var groupOn = lsGet(LS_GRP, true);    /* 是否按目录归组 */
+  var devMap = lsGet(LS_DEV, {});       /* uid -> {device,label} 同设备归组依据 */
+  var devErr = "";                      /* 设备表读不到时的提示 */
+
+  function catName(id) {
+    for (var i = 0; i < cats.length; i++) { if (cats[i].id === id) return cats[i].name; }
+    return "";
+  }
+
+  /* 一台设备一个目录：同一 device 的账号自动落到同一个分组里。
+     手工归类优先于设备归组（你手动指定的不会被设备推断覆盖）。 */
+  function bucketOf(u) {
+    var cid = catMap[u.id];
+    if (cid && catName(cid)) return { key: "c:" + cid, title: catName(cid), kind: "manual" };
+    var d = devMap[u.id];
+    if (d && d.device) return { key: "d:" + d.device, title: d.label || "未知设备", kind: "auto", sub: d.device };
+    return { key: "z:0", title: "未归组", kind: "none" };
+  }
+
+  /* 读设备表：device_users(device, uid, name, label, last_seen)
+     表没建/没权限都不影响其它功能，只是「同设备」分不出组。 */
+  function loadDevices() {
+    var c = (window.__supabase && window.__supabase.client) ? window.__supabase.client() : null;
+    if (!c) { devErr = "后端未就绪"; return Promise.resolve(); }
+    return c.from("device_users").select("device,uid,label,last_seen")
+      .order("last_seen", { ascending: false }).limit(1000)
+      .then(function (r) {
+        if (!r || r.error || !r.data) {
+          devErr = "设备表未就绪（在 Supabase 跑一遍建表 SQL 即可启用）";
+          return;
+        }
+        var m = {};
+        r.data.forEach(function (row) {
+          if (!row.uid) return;
+          if (m[row.uid]) return;                 /* 已按 last_seen 倒序，取最新那条 */
+          m[row.uid] = { device: String(row.device || ""), label: String(row.label || "未知设备") };
+        });
+        devMap = m; lsSet(LS_DEV, m); devErr = "";
+      }).catch(function () { devErr = "设备表读取失败"; });
+  }
+
+  function syncGroupBtn() {
+    if (!groupBtn) return;
+    groupBtn.textContent = "归组：" + (groupOn ? "开" : "关");
+    if (groupOn) groupBtn.classList.add("on"); else groupBtn.classList.remove("on");
+  }
+
+  function renderCats() {
+    if (!catList) return;
+    catList.textContent = "";
+    if (!cats.length) {
+      var p = document.createElement("span");
+      p.className = "adv-pv";
+      p.textContent = "还没有分类。新建后，就能在账号行的「归类」下拉框里把账号放进去。";
+      catList.appendChild(p);
+      return;
+    }
+    cats.forEach(function (c) {
+      var chip = document.createElement("span"); chip.className = "adv-cat-chip";
+      var nm = document.createElement("span"); nm.className = "nm"; nm.textContent = c.name;
+      nm.title = "点击重命名";
+      nm.addEventListener("click", function () {
+        var nn = prompt("重命名分类", c.name);
+        if (nn === null) return;
+        nn = String(nn).trim().slice(0, 24);
+        if (!nn) return;
+        c.name = nn; lsSet(LS_CATS, cats); renderCats(); render();
+      });
+      var cnt = document.createElement("span");
+      cnt.className = "adv-grp-n";
+      cnt.textContent = String(users.filter(function (u) { return catMap[u.id] === c.id; }).length);
+      var x = document.createElement("span");
+      x.className = "x"; x.textContent = "×"; x.title = "删除分类";
+      x.addEventListener("click", function () {
+        if (!confirm("删除分类「" + c.name + "」？\n里面的账号会退回自动归组（按设备）。")) return;
+        cats = cats.filter(function (y) { return y.id !== c.id; });
+        Object.keys(catMap).forEach(function (uid) { if (catMap[uid] === c.id) delete catMap[uid]; });
+        lsSet(LS_CATS, cats); lsSet(LS_MAP, catMap); renderCats(); render();
+      });
+      chip.appendChild(nm); chip.appendChild(cnt); chip.appendChild(x);
+      catList.appendChild(chip);
+    });
+  }
+
+  if (catAddBtn) catAddBtn.addEventListener("click", function () {
+    var v = String(catIn && catIn.value || "").trim().slice(0, 24);
+    if (!v) { alert("请先输入分类名称"); return; }
+    if (cats.some(function (c) { return c.name === v; })) { alert("已经有同名分类了"); return; }
+    cats.push({ id: "c-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: v });
+    lsSet(LS_CATS, cats);
+    if (catIn) catIn.value = "";
+    renderCats(); render();
+  });
+  if (catIn) catIn.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); if (catAddBtn) catAddBtn.click(); }
+  });
+  if (catClearAll) catClearAll.addEventListener("click", function () {
+    if (!confirm("清空这台电脑上的全部分类、归类、备注？\n（只影响本机显示，不会动账号本身，无法恢复）")) return;
+    cats = []; catMap = {}; notes = {}; collapsed = {};
+    lsSet(LS_CATS, cats); lsSet(LS_MAP, catMap); lsSet(LS_NOTES, notes); lsSet(LS_COL, collapsed);
+    renderCats(); render();
+  });
+  if (groupBtn) groupBtn.addEventListener("click", function () {
+    groupOn = !groupOn; lsSet(LS_GRP, groupOn); syncGroupBtn(); render();
+  });
+  if (catsBtn) catsBtn.addEventListener("click", function () {
+    if (!catSec) return;
+    var open = catSec.hidden;
+    catSec.hidden = !open;
+    if (open) { catsBtn.classList.add("on"); renderCats(); } else { catsBtn.classList.remove("on"); }
+  });
+  syncGroupBtn();
 
   function fnBase() {
     return (window.__supabase && window.__supabase.fnBase) ? window.__supabase.fnBase() : "";
@@ -7445,7 +7656,7 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
         if (statEl) statEl.textContent = "读取失败";
         listEl.textContent = "";
         var trE = document.createElement("tr");
-        var tdE = document.createElement("td"); tdE.colSpan = 8; tdE.className = "small-note";
+        var tdE = document.createElement("td"); tdE.colSpan = 10; tdE.className = "small-note";
         tdE.textContent = res.reason || "读取失败";
         trE.appendChild(tdE); listEl.appendChild(trE);
         return;
@@ -7457,7 +7668,8 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
       if (statEl) statEl.textContent = (myRole === "owner" ? "站长模式 · " : "管理员模式 · ") + users.length + " 人";
       if (roleSec) roleSec.hidden = (myRole !== "owner");
       renderRoles(res.staff || []);
-      render();
+      render();                       /* 先用本机缓存立刻出表，不等网络 */
+      loadDevices().then(function () { renderCats(); render(); });
     });
   }
 
@@ -7536,95 +7748,201 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     return box;
   }
 
+  /* 单行渲染（v39：多了「归类」和「备注」两列） */
+  function buildRow(u) {
+    var tr = document.createElement("tr");
+    if (u.banned) tr.className = "banned";
+
+    function td(cls, txt) {
+      var t = document.createElement("td");
+      if (cls) t.className = cls;
+      if (txt != null) t.textContent = txt;
+      tr.appendChild(t); return t;
+    }
+
+    /* 头像 */
+    var tA = document.createElement("td"); tA.appendChild(avaImg(u.avatar)); tr.appendChild(tA);
+
+    td("at-name", u.name || "（无昵称）");
+    /* v27：角色标记挂在昵称单元格里 */
+    if (u.role === "owner" || u.role === "staff") {
+      var rc = document.createElement("span");
+      rc.className = "at-role";
+      rc.textContent = u.role === "owner" ? "站长" : "管理员";
+      tr.children[1].appendChild(rc);
+    }
+    var tm = td("at-mail", u.email || "无邮箱"); tm.title = u.email || "";
+    var ti = td("at-id", String(u.id || "").slice(0, 8)); ti.title = u.id || "";
+    td("at-date", fmt(u.created_at));
+
+    /* 密码状态：哈希不可逆、且 Supabase 管理接口常不返回该字段，
+       所以"未公开"不代表没密码，只代表看不到 */
+    td("at-st " + (u.has_password ? "ok" : "no"), u.has_password ? "已设密码" : "未公开");
+
+    /* 封禁状态（v25：定期封禁显示到期时间） */
+    var tg = document.createElement("span");
+    var expTxt = "";
+    if (u.banned && u.ban_expires) {
+      var msLeft = Date.parse(u.ban_expires) - Date.now();
+      expTxt = msLeft > 0 ? (" · 剩" + humanLeft(msLeft)) : " · 已到期";
+    }
+    tg.className = "at-tag " + (u.banned ? "on" : "off");
+    tg.textContent = u.banned ? ("封禁：" + (u.ban_reason || "未填原因") + expTxt) : "正常";
+    var tTag = document.createElement("td"); tTag.appendChild(tg); tr.appendChild(tTag);
+
+    /* v39：归类下拉（选自定义分类；留空=跟随设备自动归组） */
+    var tCat = document.createElement("td");
+    var sel = document.createElement("select");
+    sel.className = "adv-cat-sel";
+    var o0 = document.createElement("option");
+    o0.value = "";
+    o0.textContent = devMap[u.id] ? "跟随设备" : "未分类";
+    sel.appendChild(o0);
+    cats.forEach(function (c) {
+      var o = document.createElement("option");
+      o.value = c.id; o.textContent = c.name;
+      if (catMap[u.id] === c.id) o.selected = true;
+      sel.appendChild(o);
+    });
+    sel.addEventListener("change", function () {
+      if (sel.value) catMap[u.id] = sel.value; else delete catMap[u.id];
+      lsSet(LS_MAP, catMap);
+      render();
+    });
+    tCat.appendChild(sel); tr.appendChild(tCat);
+
+    /* v39：私有备注（只存本机，改完立刻落盘） */
+    var tNote = document.createElement("td");
+    var ni = document.createElement("input");
+    ni.type = "text";
+    ni.className = "adv-note-in";
+    ni.maxLength = 120;
+    ni.placeholder = "点这里写备注…";
+    ni.title = "只有你能看到（存在本机浏览器）";
+    ni.value = notes[u.id] || "";
+    if (ni.value) ni.classList.add("has");
+    ni.addEventListener("click", function (e) { e.stopPropagation(); });
+    ni.addEventListener("change", function () {
+      var v = String(ni.value || "").trim().slice(0, 120);
+      if (v) notes[u.id] = v; else delete notes[u.id];
+      lsSet(LS_NOTES, notes);
+      if (v) ni.classList.add("has"); else ni.classList.remove("has");
+    });
+    tNote.appendChild(ni); tr.appendChild(tNote);
+
+    /* 操作（v27：站长账号谁都动不了；管理员只能动普通用户） */
+    var ops = document.createElement("div"); ops.className = "at-ops";
+    var locked4u = u.role === "owner" || (myRole === "staff" && u.role !== "");
+    var lockTip = u.role === "owner" ? "站长账号受保护，任何角色（含站长本人）都不能操作"
+                                    : "管理员只能操作普通用户";
+
+    function mkBtn(text, cls, tip, fn) {
+      var b = document.createElement("button");
+      b.className = "btn " + cls;
+      b.textContent = text;
+      if (locked4u) { b.disabled = true; b.title = lockTip; }
+      else {
+        if (tip) b.title = tip;
+        b.addEventListener("click", function () { fn(b); });
+      }
+      return b;
+    }
+
+    ops.appendChild(mkBtn(u.banned ? "解封" : "封号", u.banned ? "" : "danger", "", function (b) { doBan(u, b, 0); }));
+    ops.appendChild(mkBtn("定期", "", "按小时定期封禁，到期自动解封", function (b) { askHours(u, b); }));
+    ops.appendChild(mkBtn("重置", "", "重置密码", function (b) { resetPw(u, b); }));
+    /* 任命/撤销：仅站长可见；站长本人那行不显示（避免误读成"未被任命"） */
+    if (myRole === "owner" && u.role !== "owner") {
+      ops.appendChild(mkBtn(u.role === "staff" ? "撤销管理" : "任命管理", "ghost", "", function (b) { toggleRole(u, b); }));
+    }
+    ops.appendChild(mkBtn("删号", "ghost", "", function (b) { delUser(u, b); }));
+
+    var tOps = document.createElement("td"); tOps.appendChild(ops); tr.appendChild(tOps);
+    return tr;
+  }
+
   function render() {
     var kw = String(qIn && qIn.value || "").trim().toLowerCase();
     listEl.textContent = "";
     var shown = users.filter(function (u) {
       if (onlyBan && !u.banned) return false;
       if (!kw) return true;
-      return (u.name + " " + u.email + " " + u.id).toLowerCase().indexOf(kw) >= 0;
+      var hay = (u.name + " " + u.email + " " + u.id + " " + (notes[u.id] || "")).toLowerCase();
+      return hay.indexOf(kw) >= 0;
     });
     var bn = users.filter(function (u) { return u.banned; }).length;
     if (totalEl) totalEl.textContent = String(users.length);
     if (banEl) banEl.textContent = String(bn);
     if (!shown.length) {
       var tr0 = document.createElement("tr");
-      var td0 = document.createElement("td"); td0.colSpan = 8; td0.className = "small-note";
+      var td0 = document.createElement("td"); td0.colSpan = 10; td0.className = "small-note";
       td0.textContent = users.length ? "没有符合条件的账号" : "还没有人注册过";
       tr0.appendChild(td0); listEl.appendChild(tr0); return;
     }
+
+    /* 不归组：平铺，保持原来的样子 */
+    if (!groupOn) {
+      shown.forEach(function (u) { listEl.appendChild(buildRow(u)); });
+      return;
+    }
+
+    /* 归组：手工分类 > 同设备 > 未归组 */
+    var buckets = {}, keys = [];
     shown.forEach(function (u) {
-      var tr = document.createElement("tr");
-      if (u.banned) tr.className = "banned";
-
-      function td(cls, txt) {
-        var t = document.createElement("td");
-        if (cls) t.className = cls;
-        if (txt != null) t.textContent = txt;
-        tr.appendChild(t); return t;
-      }
-
-      /* 头像 */
-      var tA = document.createElement("td"); tA.appendChild(avaImg(u.avatar)); tr.appendChild(tA);
-
-      td("at-name", u.name || "（无昵称）");
-      /* v27：角色标记挂在昵称单元格里 */
-      if (u.role === "owner" || u.role === "staff") {
-        var rc = document.createElement("span");
-        rc.className = "at-role";
-        rc.textContent = u.role === "owner" ? "站长" : "管理员";
-        tr.children[1].appendChild(rc);
-      }
-      var tm = td("at-mail", u.email || "无邮箱"); tm.title = u.email || "";
-      var ti = td("at-id", String(u.id || "").slice(0, 8)); ti.title = u.id || "";
-      td("at-date", fmt(u.created_at));
-
-      /* 密码状态：哈希不可逆、且 Supabase 管理接口常不返回该字段，
-         所以"未公开"不代表没密码，只代表看不到 */
-      td("at-st " + (u.has_password ? "ok" : "no"), u.has_password ? "已设密码" : "未公开");
-
-      /* 封禁状态（v25：定期封禁显示到期时间） */
-      var tg = document.createElement("span");
-      var expTxt = "";
-      if (u.banned && u.ban_expires) {
-        var msLeft = Date.parse(u.ban_expires) - Date.now();
-        expTxt = msLeft > 0 ? (" · 剩" + humanLeft(msLeft)) : " · 已到期";
-      }
-      tg.className = "at-tag " + (u.banned ? "on" : "off");
-      tg.textContent = u.banned ? ("封禁：" + (u.ban_reason || "未填原因") + expTxt) : "正常";
-      var tTag = document.createElement("td"); tTag.appendChild(tg); tr.appendChild(tTag);
-
-      /* 操作（v27：站长账号谁都动不了；管理员只能动普通用户） */
-      var ops = document.createElement("div"); ops.className = "at-ops";
-      var locked4u = u.role === "owner" || (myRole === "staff" && u.role !== "");
-      var lockTip = u.role === "owner" ? "站长账号受保护，任何角色（含站长本人）都不能操作"
-                                      : "管理员只能操作普通用户";
-
-      function mkBtn(text, cls, tip, fn) {
-        var b = document.createElement("button");
-        b.className = "btn " + cls;
-        b.textContent = text;
-        if (locked4u) { b.disabled = true; b.title = lockTip; }
-        else {
-          if (tip) b.title = tip;
-          b.addEventListener("click", function () { fn(b); });
-        }
-        return b;
-      }
-
-      ops.appendChild(mkBtn(u.banned ? "解封" : "封号", u.banned ? "" : "danger", "", function (b) { doBan(u, b, 0); }));
-      ops.appendChild(mkBtn("定期", "", "按小时定期封禁，到期自动解封", function (b) { askHours(u, b); }));
-      ops.appendChild(mkBtn("重置", "", "重置密码", function (b) { resetPw(u, b); }));
-      /* 任命/撤销：仅站长可见；站长本人那行不显示（避免误读成"未被任命"） */
-      if (myRole === "owner" && u.role !== "owner") {
-        ops.appendChild(mkBtn(u.role === "staff" ? "撤销管理" : "任命管理", "ghost", "", function (b) { toggleRole(u, b); }));
-      }
-      ops.appendChild(mkBtn("删号", "ghost", "", function (b) { delUser(u, b); }));
-
-      var tOps = document.createElement("td"); tOps.appendChild(ops); tr.appendChild(tOps);
-
-      listEl.appendChild(tr);
+      var b = bucketOf(u);
+      if (!buckets[b.key]) { buckets[b.key] = { t: b, items: [] }; keys.push(b.key); }
+      buckets[b.key].items.push(u);
     });
+    var rank = { manual: 0, auto: 1, none: 2 };
+    keys.sort(function (a, b) {
+      var A = buckets[a].t, B = buckets[b].t;
+      var r = rank[A.kind] - rank[B.kind];
+      if (r) return r;
+      return String(A.title).localeCompare(String(B.title), "zh");
+    });
+
+    keys.forEach(function (k) {
+      var g = buckets[k], isClosed = !!collapsed[k];
+      var tr = document.createElement("tr");
+      tr.className = "adv-grp" + (isClosed ? " closed" : "");
+      var tdg = document.createElement("td");
+      tdg.colSpan = 10;
+      var head = document.createElement("div");
+      head.className = "adv-grp-head";
+      var ar = document.createElement("span"); ar.className = "adv-arrow"; ar.textContent = "▾";
+      var nmG = document.createElement("span"); nmG.textContent = g.t.title;
+      var kd = document.createElement("span");
+      kd.className = "adv-grp-kind" + (g.t.kind === "manual" ? " manual" : (g.t.kind === "none" ? " none" : ""));
+      kd.textContent = g.t.kind === "manual" ? "自定义分类" : (g.t.kind === "auto" ? "同一设备" : "未归组");
+      var cntG = document.createElement("span");
+      cntG.className = "adv-grp-n";
+      cntG.textContent = g.items.length + " 个账号";
+      head.appendChild(ar); head.appendChild(nmG); head.appendChild(kd); head.appendChild(cntG);
+      if (g.t.sub) {
+        var sd = document.createElement("span");
+        sd.className = "adv-grp-n";
+        sd.textContent = "· 设备 " + String(g.t.sub).slice(0, 12);
+        sd.title = g.t.sub;
+        head.appendChild(sd);
+      }
+      head.addEventListener("click", function () {
+        collapsed[k] = !collapsed[k];
+        lsSet(LS_COL, collapsed);
+        render();
+      });
+      tdg.appendChild(head); tr.appendChild(tdg); listEl.appendChild(tr);
+      if (isClosed) return;
+      g.items.forEach(function (u) { listEl.appendChild(buildRow(u)); });
+    });
+
+    /* 设备表不通时给一句提示，避免"为什么没有同设备分组"的困惑 */
+    if (devErr) {
+      var trD = document.createElement("tr");
+      var tdD = document.createElement("td");
+      tdD.colSpan = 10; tdD.className = "small-note";
+      tdD.textContent = "提示：" + devErr;
+      trD.appendChild(tdD); listEl.appendChild(trD);
+    }
   }
 
   /* v24：站长给某账号设一个新密码（明文不可逆，只能重置） */
