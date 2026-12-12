@@ -1,1 +1,0 @@
-const a=[{key:"level-3-old",label:"3(旧)"},{key:"level-3",label:"3"},{key:"level-4",label:"4"},{key:"level-5",label:"5"}],E=["level-3-old","level-3"];function s(){return a.map(l=>({key:l.key,label:l.label}))}function o(l){if(l==="level-4"||l==="level-5")return[l];const e=[...E];return l&&e.indexOf(l)<0&&e.push(l),e}const t="按钮亮了一下又灭了 —— 轿厢没有动。";export{t as S,s as a,o as s};

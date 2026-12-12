@@ -1,1 +1,0 @@
-import{r as o}from"./index-BSQOUxx_.js";function l(a,r){const e=a&&r>0,[t,s]=o.useState(!1);return o.useEffect(()=>{!e&&t&&s(!1)},[e,t]),{lit:t&&e,on:t&&e,available:e,toggle:()=>s(f=>e?!f:!1)}}export{l as u};
