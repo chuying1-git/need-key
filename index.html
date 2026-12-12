@@ -2990,6 +2990,7 @@
     font-size: 15px; color: var(--soc-dim); overflow: hidden;
   }
   .soc-ava img { width: 100%; height: 100%; object-fit: cover; }
+  .soc-ava-sys { font-size: 18px; background: rgba(245,183,74,0.14); }
   .soc-row-main { flex: 1; min-width: 0; }
   .soc-row-name {
     font-size: 12.5px; font-weight: 600; color: var(--ink, #e9edf4);
@@ -3094,6 +3095,36 @@
     .soc-main { flex: 1; }
     .soc-bubble { font-size: 12px; }
   }
+
+  /* ===== 封号拦截页（403 Forbidden）===== */
+  .ban-screen {
+    position: fixed; inset: 0; z-index: 9999; display: flex;
+    align-items: center; justify-content: center; padding: 24px;
+    background: radial-gradient(circle at 50% 30%, #2a0f18 0%, #0a0709 70%);
+    color: #f5e9ec;
+  }
+  .ban-screen[hidden] { display: none; }
+  .ban-card {
+    width: min(520px, 100%); text-align: center;
+    border: 1px solid rgba(255,107,107,0.3); border-radius: 16px;
+    background: rgba(20,12,16,0.92); padding: 38px 30px 32px;
+    box-shadow: 0 24px 90px rgba(255,60,80,0.12);
+  }
+  .ban-code {
+    font-family: var(--mono, monospace); font-size: clamp(64px, 18vw, 110px);
+    font-weight: 800; line-height: 1; letter-spacing: -4px;
+    background: linear-gradient(180deg, #ff8a8a, #ff4d4d);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    margin: 0 0 8px;
+  }
+  .ban-title { font-size: 20px; font-weight: 700; margin: 0 0 14px; color: #fff; }
+  .ban-reason {
+    font-size: 14px; line-height: 1.7; color: #ffb3b3;
+    background: rgba(255,107,107,0.08); border: 1px solid rgba(255,107,107,0.2);
+    border-radius: 10px; padding: 12px 16px; margin: 0 0 22px;
+    word-break: break-word;
+  }
+  .ban-foot { font-size: 12px; color: #9a8a8e; line-height: 1.7; }
 </style>
 </head>
 <body>
@@ -3487,6 +3518,7 @@
           <div class="admin-bar">
             <input type="text" id="adminQ" placeholder="搜索昵称 / 邮箱 / ID / 备注" />
             <button class="btn" id="adminRefresh">刷新</button>
+            <button class="btn" id="adminBroadcast">📢 全体广播</button>
             <button class="btn ghost" id="adminOnlyBan">只看已封</button>
             <button class="btn ghost" id="adminGroup">归组：开</button>
             <button class="btn ghost" id="adminCatsBtn">分类…</button>
@@ -7605,8 +7637,16 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
         kickBanned(res.data.reason);
       }).catch(function () {});
   }
-  setInterval(checkBan, 30000);
+  /* v40：封号即时——3 秒轮询（原来 30 秒太久）+ Realtime 订阅兜底（wss 通就秒级） */
+  setInterval(checkBan, 3000);
   window.__checkBan = checkBan;
+  try {
+    if (client && client.realtime) {
+      client.realtime.channel("ban-watch")
+        .on("postgres_changes", { event: "*", schema: "public", table: "bans" }, function () { checkBan(); })
+        .subscribe();
+    }
+  } catch (e) {}
 
   /* 此时所有 let / function 都声明完了，安全调用 boot()（创建 client 并恢复会话） */
   boot();
@@ -8197,6 +8237,7 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
       return b;
     }
 
+    ops.appendChild(mkBtn("✉ 发消息", "", "给该成员发一条通知（对方只收不改）", function (b) { sendAdminMsg(u, b); }));
     ops.appendChild(mkBtn(u.banned ? "解封" : "封号", u.banned ? "" : "danger", "", function (b) { doBan(u, b, 0); }));
     ops.appendChild(mkBtn("定期", "", "按小时定期封禁，到期自动解封", function (b) { askHours(u, b); }));
     ops.appendChild(mkBtn("重置", "", "重置密码", function (b) { resetPw(u, b); }));
@@ -8378,6 +8419,37 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     doBan(u, btn, hrs);
   }
 
+  /* ===== v40：管理员/站长发通知（单向；服务端强校验身份，普通用户伪造不了） ===== */
+  function doSendMsg(target, targetName, btn) {
+    if (!myRole) return;
+    var text = window.prompt(
+      (target ? "发给「" + targetName + "」的通知：" : "全体广播（发给所有成员）：") +
+      "\n（成员只能在站内消息里查看，不能回复）",
+      ""
+    );
+    if (text === null) return;
+    text = String(text).trim();
+    if (!text) { window.alert("消息不能为空"); return; }
+    if (btn) btn.disabled = true;
+    var body = authFields();
+    body.action = "sendmsg";
+    body.target = target || "*";   /* '*' = 全体广播 */
+    body.uid = target || "*";      /* 兼容服务端读 body.uid 的旧版 */
+    body.text = text;
+    call(body).then(function (res) {
+      if (btn) btn.disabled = false;
+      if (!res.ok) { window.alert("发送失败：" + (res.msg || res.reason || "未知错误")); return; }
+      window.alert("已发送" + (target ? "给「" + targetName + "」" : "给全体成员") + "。对方刷新或几秒内即可在站内消息收到。");
+    }).catch(function () { if (btn) btn.disabled = false; });
+  }
+  function sendAdminMsg(u, btn) {
+    doSendMsg(u.id, u.name || u.email || u.id, btn);
+  }
+  function broadcastMsg(btn) {
+    if (myRole !== "owner") { window.alert("只有站长能发全体广播"); return; }
+    doSendMsg("", "全体成员", btn);
+  }
+
   /* hours>0 定期封；hours=0 时按原逻辑切换（已封→解封，未封→永久封） */
   function doBan(u, btn, hours) {
     if (!myRole) return;
@@ -8417,6 +8489,8 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
   if (roleAddIn) roleAddIn.addEventListener("keydown", function (e) { if (e.key === "Enter") addStaffByInput(roleAddBtn); });
   if (roleRefreshBtn) roleRefreshBtn.addEventListener("click", function () { if (myRole === "owner") load(); });
   if (refreshBtn) refreshBtn.addEventListener("click", function () { if (myRole && roleUid === curUid()) load(); else gate(); });
+  var bcBtn = $("adminBroadcast");
+  if (bcBtn) bcBtn.addEventListener("click", function () { broadcastMsg(bcBtn); });
   if (exitBtn) exitBtn.addEventListener("click", exit);
   if (resumeBtn) resumeBtn.addEventListener("click", function () {
     exited = false; loadedOnce = false; gate();
@@ -8440,6 +8514,34 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
   }, true);
   window.__adminEnter = function () { exited = false; gate(); };
   gate();
+
+  /* v40：任命/撤销管理员实时生效——每 3 秒向服务端复核角色。
+     被任命：入口自动出现，无需刷新；被撤销：当场收回后台权限。
+     只在已登录时轮询；whoami 很轻，且服务端用 token 复核，前端无法自报角色。 */
+  var roleRadarBusy = false;
+  function roleRadar() {
+    if (!loggedIn() || roleRadarBusy) return;
+    var gp = (window.__supabase && window.__supabase.accessToken)
+      ? window.__supabase.accessToken() : Promise.resolve("");
+    roleRadarBusy = true;
+    gp.then(function (t) {
+      if (!t) { roleRadarBusy = false; return; }
+      return call({ token: t, action: "whoami" }).then(function (res) {
+        var serverRole = (res && res.ok && res.role) ? res.role : "";
+        /* 以服务端为准：被撤销→收回；新任命→放行；角色变化→刷新门禁 */
+        if (serverRole !== myRole || (serverRole && roleUid !== curUid())) {
+          myRole = serverRole; roleUid = curUid(); tok = t;
+          cacheRole(serverRole);
+          gate();
+          if (myRole) load();
+        } else if (myRole) {
+          showNav(true);   /* 角色没变但仍在任，保持入口可见 */
+        }
+      });
+    }).catch(function () {}).then(function () { roleRadarBusy = false; });
+  }
+  setInterval(roleRadar, 3000);
+  window.__roleRadar = roleRadar;
 
   /* 控制台辅助 */
   window.__admin = {
@@ -8529,8 +8631,12 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     lastMsgAt: 0,
     lobbyTimer: null,
     roomTimer: null,
-    socTimer: null
+    socTimer: null,
+    SYS_UID: '__system__',   // 系统通知（管理消息）伪会话 uid
+    sysMsgs: [],             // 管理员/站长发的通知
+    sysSeen: 0               // 本机已读到的最新通知 id（localStorage）
   };
+  try { state.sysSeen = Number(localStorage.getItem('nk-sys-seen') || 0) || 0; } catch (e) {}
 
   /* ========== 登录时把用户写进 site_users ========== */
   function upsertMe() {
@@ -8544,6 +8650,50 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     c.from('site_users').upsert({
       uid: m.uid, name: m.name, email: email, avatar: '', last_seen: new Date().toISOString()
     }, { onConflict: 'uid' }).then(function () {}).catch(function () { state.kicked = false; });
+  }
+
+  /* ========== v40 系统通知（管理消息）：拉我收到的（广播 + 定向） ========== */
+  function loadSysMsgs(cb) {
+    var c = sb(), m = me();
+    if (!c || !m.uid) { state.sysMsgs = []; if (cb) cb(); return; }
+    c.from('admin_messages').select('id,target_uid,sender_name,body,created_at')
+      .or('target_uid.is.null,target_uid.eq.' + m.uid)
+      .order('created_at', { ascending: true })
+      .then(function (res) {
+        state.sysMsgs = res.data || [];
+        if (cb) cb();
+      }).catch(function () { state.sysMsgs = []; if (cb) cb(); });
+  }
+  function sysUnread() {
+    var n = 0;
+    state.sysMsgs.forEach(function (x) { if ((x.id || 0) > state.sysSeen) n++; });
+    return n;
+  }
+  function markSysRead() {
+    var max = 0;
+    state.sysMsgs.forEach(function (x) { max = Math.max(max, x.id || 0); });
+    if (max > state.sysSeen) {
+      state.sysSeen = max;
+      try { localStorage.setItem('nk-sys-seen', String(max)); } catch (e) {}
+    }
+  }
+  function delSysMsg(id) {
+    /* 走管理函数 delmsg（服务端用 uid 限定只能删自己的），前端不自报权限 */
+    var c = sb(), m = me();
+    if (!c || !m.uid) return;
+    var base = (window.__supabase && window.__supabase.fnBase) ? window.__supabase.fnBase() : '';
+    if (!base) { toast('后端未就绪'); return; }
+    var gp = (window.__supabase && window.__supabase.accessToken) ? window.__supabase.accessToken() : Promise.resolve('');
+    gp.then(function (t) {
+      return fetch(base, {
+        method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+        body: JSON.stringify({ token: t, action: 'delmsg', id: id }),
+        referrerPolicy: 'no-referrer', credentials: 'omit'
+      });
+    }).then(function (r) { return r.json(); }).then(function (res) {
+      if (res && res.ok) loadSysMsgs(function () { if (state.convUid === state.SYS_UID) renderMsgs(); });
+      else toast('删除失败');
+    }).catch(function () { toast('删除失败'); });
   }
 
   /* ========== 好友：拉列表 ========== */
@@ -8776,7 +8926,23 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
           });
           var arr = Object.keys(map).map(function (k) { return map[k]; });
           arr.sort(function (a, b) { return b.ts - a.ts; });
-          if (!arr.length) { box.innerHTML = '<div class="soc-empty">还没有对话<br/>去「加好友」发申请开始聊天</div>'; return; }
+
+          /* 0. 系统通知（管理员/站长）置顶——只读会话 */
+          var lastSys = state.sysMsgs.length ? state.sysMsgs[state.sysMsgs.length - 1] : null;
+          var sysRow = document.createElement('div');
+          sysRow.className = 'soc-row' + (state.convUid === state.SYS_UID ? ' on' : '');
+          var sysPreview = lastSys ? (lastSys.sender_name + '：' + lastSys.body) : '管理员通知';
+          sysRow.innerHTML =
+            '<span class="soc-ava soc-ava-sys">📢</span>' +
+            '<span class="soc-row-main">' +
+              '<span class="soc-row-name">系统通知</span>' +
+              '<span class="soc-row-sub">' + esc(sysPreview.slice(0, 40)) + '</span>' +
+            '</span>' +
+            (sysUnread() ? '<span class="soc-dot"></span>' : '');
+          sysRow.addEventListener('click', function () { openSysConv(); });
+          box.appendChild(sysRow);
+
+          if (!arr.length) return; /* 系统通知已显示，不再显示空提示 */
           arr.forEach(function (a) {
             var preview = !a.last ? '点击开始聊天' :
               (a.last.revoked ? '（已撤回）' : (a.last.kind === 'file' ? '[文件] ' + a.last.body : a.last.body || ''));
@@ -8863,6 +9029,22 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     });
   }
 
+  /* v40：打开系统通知会话（只读，打开即标记已读） */
+  function openSysConv() {
+    state.convUid = state.SYS_UID;
+    state.convName = '系统通知';
+    $('socMainHead').hidden = false;
+    $('socCompose').hidden = true;   /* 单向：成员不能回复 */
+    $('socHeadName').textContent = '系统通知';
+    $('socHeadAva').innerHTML = '📢';
+    var q = $('socQuota'); if (q) q.hidden = true;
+    var hint = $('socHint'); if (hint) hint.hidden = true;
+    loadSysMsgs(function () {
+      markSysRead();
+      renderMsgs(); renderList(); updateBadge();
+    });
+  }
+
   function updateQuotaUI() {
     var q = $('socQuota'), hint = $('socHint'), inp = $('socInput');
     if (!q) return;
@@ -8885,6 +9067,29 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     }
     var m = me();
     box.innerHTML = '';
+
+    /* v40：系统通知——只读，可删单条 */
+    if (state.convUid === state.SYS_UID) {
+      if (!state.sysMsgs.length) {
+        box.innerHTML = '<div class="soc-empty">暂无管理员通知</div>';
+        return;
+      }
+      state.sysMsgs.forEach(function (x) {
+        var d = document.createElement('div');
+        d.className = 'soc-msg them';
+        d.innerHTML =
+          '<div class="soc-bubble"><b style="color:var(--soc-accent-ink)">' + esc(x.sender_name || '管理员') + '</b><br/>' + esc(x.body || '') + '</div>' +
+          '<div class="soc-msg-meta"><span>' + fmtTime(x.created_at) + '</span>' +
+          '<span class="soc-act" data-sysid="' + esc(x.id) + '">删除</span></div>';
+        box.appendChild(d);
+      });
+      box.scrollTop = box.scrollHeight;
+      box.querySelectorAll('[data-sysid]').forEach(function (el) {
+        el.addEventListener('click', function () { delSysMsg(el.getAttribute('data-sysid')); });
+      });
+      return;
+    }
+
     if (!state.msgs.length) {
       box.innerHTML = '<div class="soc-empty">还没有消息，发一条打个招呼</div>';
       return;
@@ -8917,6 +9122,7 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     var b = $('socUnread'); if (!b) return;
     var n = 0;
     Object.keys(state.unread).forEach(function (k) { if (state.unread[k]) n += state.unread[k]; });
+    n += sysUnread();   /* v40：管理员通知未读也计入头像红点 */
     b.hidden = n === 0; b.textContent = n > 99 ? '99+' : String(n);
   }
 
@@ -8927,7 +9133,7 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     $('socModal').hidden = false;
     switchTab('chat');
     upsertMe();
-    loadFriends(function () { refreshList(); });
+    loadSysMsgs(function () { loadFriends(function () { refreshList(); }); });
     startPolling();
   }
   function closeSoc() { $('socModal').hidden = true; stopPolling(); }
@@ -8937,10 +9143,13 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     stopPolling();
     state.socTimer = setInterval(function () {
       if ($('socModal').hidden) return;
-      loadFriends(function () {
-        refreshList();
-        if (state.convUid) loadMsgs(state.convUid, renderMsgs);
-        updateBadge();
+      loadSysMsgs(function () {
+        loadFriends(function () {
+          refreshList();
+          if (state.convUid === state.SYS_UID) renderMsgs();
+          else if (state.convUid) loadMsgs(state.convUid, renderMsgs);
+          updateBadge();
+        });
       });
     }, 2000);
   }
@@ -9116,15 +9325,16 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     /* 定时刷未读（未登录跳过） */
     setInterval(function () {
       if (!me().uid) return;
-      refreshList(); updateBadge();
+      loadSysMsgs(updateBadge);   /* v40：管理员通知全站实时红点 */
+      refreshList();
     }, 5000);
     /* 登录态变化钩子 */
     var origChanged = window.__acctChanged;
     window.__acctChanged = function () {
       try { origChanged && origChanged(); } catch (e) {}
-      upsertMe(); refreshList(); updateBadge();
+      upsertMe(); loadSysMsgs(updateBadge); refreshList(); updateBadge();
     };
-    setTimeout(function () { upsertMe(); refreshList(); updateBadge(); renderLobby(); }, 1500);
+    setTimeout(function () { upsertMe(); loadSysMsgs(updateBadge); refreshList(); updateBadge(); renderLobby(); }, 1500);
     /* 联机面板打开且不在房间中时，每 4 秒刷一次大厅（wss 不通的兜底） */
     setInterval(function () {
       var np = $('netPanel'), ru = $('socRoomUI');
