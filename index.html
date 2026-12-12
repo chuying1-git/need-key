@@ -9253,7 +9253,9 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     $('socModal').hidden = false;
     switchTab('chat');
     upsertMe();
-    loadSysMsgs(function () { loadFriends(function () { refreshList(); }); });
+    /* v43：系统通知在列表里已显示预览，打开面板即视为已读，红点随之清掉
+       （否则用户看到消息了红点却一直挂着，像"没新消息却有红点"） */
+    loadSysMsgs(function () { markSysRead(); updateBadge(); loadFriends(function () { refreshList(); }); });
     startPolling();
   }
   function closeSoc() { $('socModal').hidden = true; stopPolling(); }
