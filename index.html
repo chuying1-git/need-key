@@ -5088,8 +5088,25 @@
         }
       }
 
-      boardEl.textContent = "";
-      boardEl.appendChild(frag);
+      /* v41：只重建一次棋盘 DOM；之后复用格子，避免点击时元素被销毁导致 click 重派发
+         （移动端/手机浏览器"点一下棋突然自己落子"的根因）。
+         首次创建 64 格，后续 render 只更新内容。 */
+      if (!boardEl._built) {
+        boardEl.textContent = "";
+        boardEl.appendChild(frag);
+        boardEl._built = true;
+      } else {
+        const src = frag.children;
+        const dst = boardEl.children;
+        for (let i = 0; i < src.length && i < dst.length; i++) {
+          const s = src[i], d = dst[i];
+          /* 坐标可能随翻盘改变，更新 dataset 与明暗类名 */
+          d.dataset.square = s.dataset.square;
+          d.className = s.className;
+          /* 用 innerHTML 同步内部（棋子/提示点），保持 DOM 节点本身不变 */
+          if (d.innerHTML !== s.innerHTML) d.innerHTML = s.innerHTML;
+        }
+      }
 
       fenLabel.textContent = g.fen();
       renderLog();
@@ -6903,16 +6920,18 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
   /* 渲染头像时再兜一层：img 禁参考页、禁被当成文档加载 */
   function setAvaHTML(el, txtFallback) {
     if (!el) return;
+    /* 传入的 txtFallback 是 SVG 字符串，必须用 innerHTML 渲染，
+       用 textContent 会把 SVG 源码当纯文本显示（手机上尤明显） */
     const url = avaUrl(currentAva);
     if (url) {
       el.textContent = "";
       const im = document.createElement("img");
       im.alt = "头像"; im.referrerPolicy = "no-referrer";
-      im.addEventListener("error", function () { el.textContent = txtFallback; });
+      im.addEventListener("error", function () { el.innerHTML = txtFallback; });
       im.src = url;
       el.appendChild(im);
     } else {
-      el.textContent = txtFallback;
+      el.innerHTML = txtFallback;
     }
   }
 
@@ -7855,6 +7874,8 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
   function call(body) {
     var api = fnBase();
     if (!api) return Promise.resolve({ ok: false, reason: "后端未就绪" });
+    /* 兼容：服务端有的版本读 body.target、有的读 body.uid，两个都带上 */
+    if (body.uid !== undefined && body.target === undefined) body.target = body.uid;
     /* Content-Type 必须是 text/plain：跨域 application/json 会触发 OPTIONS 预检，
        而 Supabase 网关对预检不回 CORS 头 → 浏览器直接拦成 "Failed to fetch"。
        服务端 req.json() 不看 Content-Type，照样能解析 JSON 体。 */
@@ -7866,6 +7887,10 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
       credentials: "omit"
     }).then(function (r) {
       return r.json().catch(function () { return { ok: false, reason: "返回不是 JSON（HTTP " + r.status + "）" }; });
+    }).then(function (j) {
+      /* 服务端失败用 msg 字段，前端各处读 reason —— 统一映射，避免显示"未知错误" */
+      if (j && j.ok === false && !j.reason && j.msg) j.reason = j.msg;
+      return j;
     }).catch(function (e) {
       return { ok: false, reason: "连不上管理函数：" + (e.message || e) + "（多半是 admin 函数还没部署，或 Verify JWT 没关）" };
     });
