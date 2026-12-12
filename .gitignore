@@ -4,3 +4,7 @@
 *口令*
 *.secret
 .env
+
+# 本地版本备份，不进仓库
+index.v*-backup.html
+*-backup.html
