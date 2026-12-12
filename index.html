@@ -3033,6 +3033,14 @@
   .soc-msg.revoked .soc-bubble { font-style: italic; color: var(--soc-dim); opacity: .7; }
   .soc-bubble-file { display: flex; align-items: center; gap: 8px; }
   .soc-bubble-file a { color: var(--soc-accent-ink); text-decoration: underline; word-break: break-all; }
+  /* 图片文件预览：气泡内缩略图，点开放大 */
+  .soc-bubble-file.soc-file-img { flex-direction: column; align-items: flex-start; gap: 6px; padding: 6px; }
+  .soc-file-img > a:first-child { display: block; max-width: 100%; }
+  .soc-file-img img {
+    display: block; max-width: 220px; max-height: 220px; width: auto; height: auto;
+    border-radius: 8px; cursor: zoom-in; object-fit: contain;
+  }
+  .soc-file-img .soc-file-name { font-size: 12px; }
   .soc-msg-meta { font-size: 10px; color: var(--soc-dim); display: flex; gap: 8px; }
   .soc-msg-meta .soc-act { cursor: pointer; }
   .soc-msg-meta .soc-act:hover { color: var(--soc-accent-ink); }
@@ -5310,9 +5318,24 @@
       }
     }
 
+    /* v44：防误落子——只有 pointerdown 与 click 落在同一格、且位移够小才算有效点击。
+       鼠标按下后轻微滑动、或触摸抬起时落到相邻格，都会导致 click 命中别的格子而"突然自己走棋"。 */
+    var _downSq = null, _downX = 0, _downY = 0;
+    boardEl.addEventListener("pointerdown", (e) => {
+      var cell = e.target.closest(".sq");
+      _downSq = cell ? cell.dataset.square : null;
+      _downX = e.clientX; _downY = e.clientY;
+    });
     boardEl.addEventListener("click", (e) => {
-      const cell = e.target.closest(".sq");
-      if (cell) onSquare(cell.dataset.square);
+      var cell = e.target.closest(".sq");
+      if (!cell) return;
+      var sq = cell.dataset.square;
+      /* 起点缺失或起点≠落点（滑动误触）→ 忽略这次点击，绝不落子 */
+      if (_downSq !== sq) { _downSq = null; return; }
+      var dx = e.clientX - _downX, dy = e.clientY - _downY;
+      if (dx * dx + dy * dy > 144) { _downSq = null; return; }  /* 位移超过12px视为拖拽，忽略 */
+      _downSq = null;
+      onSquare(sq);
     });
 
     function startLocal() {
@@ -9225,7 +9248,20 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
       d.className = 'soc-msg ' + (mine ? 'me' : 'them') + (x.revoked ? ' revoked' : '');
       var bubble;
       if (x.kind === 'file' && !x.revoked) {
-        bubble = '<div class="soc-bubble soc-bubble-file">📎 <a href="' + esc(x.file_url) + '" target="_blank" rel="noopener">' + esc(x.body || '文件') + '</a></div>';
+        var fname = x.body || '文件';
+        var fl = String(x.file_url || '');
+        var isImg = /\.(png|jpe?g|gif|webp|bmp)$/i.test(fl) || /\.(png|jpe?g|gif|webp|bmp)$/i.test(fname);
+        if (isImg) {
+          /* 图片文件：气泡里直接出缩略图，点开看大图 */
+          bubble = '<div class="soc-bubble soc-bubble-file soc-file-img">' +
+            '<a href="' + esc(fl) + '" target="_blank" rel="noopener" title="点开看大图">' +
+              '<img src="' + esc(fl) + '" alt="' + esc(fname) + '" loading="lazy" onerror="this.style.display=\'none\'"/>' +
+            '</a>' +
+            '<a class="soc-file-name" href="' + esc(fl) + '" target="_blank" rel="noopener">📎 ' + esc(fname) + '</a>' +
+          '</div>';
+        } else {
+          bubble = '<div class="soc-bubble soc-bubble-file">📎 <a href="' + esc(fl) + '" target="_blank" rel="noopener">' + esc(fname) + '</a></div>';
+        }
       } else {
         bubble = '<div class="soc-bubble">' + esc(x.body || '') + '</div>';
       }
