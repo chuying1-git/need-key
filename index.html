@@ -825,6 +825,28 @@
     filter: drop-shadow(0 0 14px rgba(255, 150, 60, 0.28));
   }
   html.festive .festive-cityscape { display: block; }
+  /* 烟花种类选择栏（模拟器式） */
+  .fw-typebar {
+    position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 6px;
+    width: calc(100% - 24px); z-index: 3;
+  }
+  .fw-type {
+    display: flex; flex-direction: column; align-items: center; gap: 1px;
+    min-width: 50px; padding: 5px 8px; cursor: pointer;
+    color: var(--dim-2); background: rgba(10, 14, 26, 0.62);
+    border: 1px solid rgba(169, 197, 209, 0.18); border-radius: 9px;
+    backdrop-filter: blur(8px); transition: 0.18s var(--ease);
+    font-family: inherit;
+  }
+  .fw-type:hover { color: var(--ink-strong); border-color: rgba(255, 190, 90, 0.5); transform: translateY(-2px); }
+  .fw-type.on {
+    color: #ffe0a0; border-color: #ff9d3c;
+    background: rgba(255, 120, 40, 0.14);
+    box-shadow: 0 0 14px rgba(255, 130, 50, 0.28);
+  }
+  .fw-type .ti { font-size: 16px; line-height: 1; }
+  .fw-type .tn { font-size: 9px; letter-spacing: .04em; opacity: .9; }
   .stage-hud {
     position: absolute;
     top: 18px; left: 18px;
@@ -3468,6 +3490,7 @@
           <button class="btn" id="fwClear">清屏</button>
           <span class="hud-hint">点哪打哪 · 点击夜空发射</span>
         </div>
+        <div class="fw-typebar" id="fwTypeBar" aria-label="烟花种类选择"></div>
       </div>
     </section>
 
@@ -4485,7 +4508,8 @@
       w: 0, h: 0, dpr: 1,
       rockets: [], parts: [], rings: [],
       active: false, auto: true, raf: 0,
-      lastAuto: 0, hue: rand(0, 360)
+      lastAuto: 0, hue: rand(0, 360),
+      kind: -1  // -1 = 随机；其余见 FW_KINDS
     };
 
     function resize() {
@@ -4515,15 +4539,29 @@
         tx: x, ty: targetY,
         vx: 0, vy: -speed,
         hue: st.hue,
+        kind: st.kind,
         trail: []
       });
     }
 
-    // 烟花种类（常规功能，非春节专属）：0 球形牡丹 1 菊花环 2 垂柳 3 双色双层 4 碎星闪烁 5 心形
-    var FW_TYPES = 6;
-    function explode(x, y, hue) {
+    // 烟花种类（常规功能，非春节专属）：模拟器式自选，索引与 FW_KINDS 一一对应
+    var FW_KINDS = [
+      { k: -1, n: "随机", i: "✦" },
+      { k: 0,  n: "牡丹", i: "●" },
+      { k: 1,  n: "菊花环", i: "◎" },
+      { k: 2,  n: "垂柳", i: "♒" },
+      { k: 3,  n: "双色", i: "◐" },
+      { k: 4,  n: "碎星", i: "✧" },
+      { k: 5,  n: "心形", i: "♥" },
+      { k: 6,  n: "金色瀑布", i: "⇩" },
+      { k: 7,  n: "烟花树", i: "♣" },
+      { k: 8,  n: "闪烁球", i: "✺" },
+      { k: 9,  n: "星环", i: "✶" }
+    ];
+    var FW_TYPES = 10;
+    function explode(x, y, hue, forcedKind) {
       if (st.parts.length > 1800) return;
-      const kind = Math.floor(rand(0, FW_TYPES));
+      const kind = (forcedKind != null && forcedKind >= 0) ? forcedKind : Math.floor(rand(0, FW_TYPES));
 
       function addP(ang, sp, opt) {
         opt = opt || {};
@@ -4579,13 +4617,12 @@
           hue: hue + rand(-40, 40), size: rand(0.9, 1.9), decay: rand(0.01, 0.02), tw: 0.85
         });
 
-      } else {
+      } else if (kind === 5) {
         // 心形：粒子按心形参数方程分布
         st.rings.push({ x, y, r: 3, max: rand(40, 66), a: 0.6, hue });
         const n = 90;
         for (let i = 0; i < n; i++) {
           const a = (Math.PI * 2 * i) / n;
-          // 心形：x=16sin³a, y=13cos a-5cos2a-2cos3a-cos4a
           const hx = 16 * Math.pow(Math.sin(a), 3);
           const hy = -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a));
           const sc = rand(0.28, 0.34);
@@ -4596,6 +4633,44 @@
             hue: hue + rand(-14, 14), size: rand(1.4, 2.4),
             seed: rand(0, Math.PI * 2), gravity: 0.02, drag: 0.99, tw: 0.25, trail: null
           });
+        }
+
+      } else if (kind === 6) {
+        // 金色瀑布：先炸开一小圈，随后大量粒子向下倾泻
+        st.rings.push({ x, y, r: 3, max: rand(30, 46), a: 0.6, hue: 48 });
+        for (let i = 0; i < 34; i++) addP(rand(0, Math.PI * 2), rand(0.6, 2.2), { hue: 48, decay: rand(0.006, 0.01) });
+        for (let i = 0; i < 110; i++) addP(rand(-0.5, 0.5) - Math.PI / 2, rand(1.2, 4.2), {
+          hue: 48 + rand(-8, 12), size: rand(1.2, 2.2), decay: rand(0.006, 0.011),
+          gravity: 0.09, drag: 0.995, trail: true, tw: 0.15
+        });
+
+      } else if (kind === 7) {
+        // 烟花树：主干向上喷发，两侧分叉，像一棵发光的树
+        for (let i = 0; i < 120; i++) {
+          const t = i / 120;
+          const ang = -Math.PI / 2 + (rand(-1, 1) * (0.15 + t * 0.95));
+          addP(ang, rand(2.2, 6) * (1 - t * 0.4), {
+            hue: hue + (rand(-10, 10)), decay: rand(0.01, 0.018),
+            gravity: 0.05, drag: 0.985, trail: true, tw: 0.2
+          });
+        }
+
+      } else if (kind === 8) {
+        // 闪烁球：粒子集中在球壳上、强烈闪烁、缓慢扩散
+        st.rings.push({ x, y, r: 3, max: rand(48, 78), a: 0.85, hue });
+        const n = 100, sp = rand(2.4, 3.4);
+        for (let i = 0; i < n; i++) addP((Math.PI * 2 * i) / n, sp + rand(-0.3, 0.3), {
+          decay: rand(0.005, 0.009), tw: 0.95, size: rand(1.1, 2.2)
+        });
+
+      } else {
+        // 星环：外圈均匀 + 尖角星芒（交替长短半径）
+        st.rings.push({ x, y, r: 3, max: rand(56, 96), a: 0.7, hue });
+        const n = 60;
+        for (let i = 0; i < n; i++) {
+          const a = (Math.PI * 2 * i) / n;
+          const sp = (i % 2 === 0) ? rand(5.2, 6.2) : rand(2.6, 3.4);
+          addP(a, sp, { decay: rand(0.008, 0.013), tw: 0.3, size: rand(1.4, 2.5) });
         }
       }
 
@@ -4635,7 +4710,7 @@
         ctx.fill();
 
         if (r.y <= r.ty + 1) {
-          explode(r.tx, r.ty, r.hue);
+          explode(r.tx, r.ty, r.hue, r.kind);
           st.rockets.splice(i, 1);
         }
       }
@@ -4745,6 +4820,26 @@
       ctx.fillStyle = "#04050c";
       ctx.fillRect(0, 0, st.w, st.h);
     });
+
+    // 种类选择栏（模拟器式：点选后手动/自动发射都用该种类）
+    var typeBar = $("#fwTypeBar");
+    if (typeBar) {
+      FW_KINDS.forEach(function (item) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "fw-type" + (item.k === -1 ? " on" : "");
+        b.dataset.kind = item.k;
+        b.title = item.n;
+        b.innerHTML = '<span class="ti">' + item.i + '</span><span class="tn">' + item.n + '</span>';
+        b.addEventListener("click", function () {
+          st.kind = item.k;
+          Array.prototype.forEach.call(typeBar.children, function (c) {
+            c.classList.toggle("on", c === b);
+          });
+        });
+        typeBar.appendChild(b);
+      });
+    }
 
     window.addEventListener("resize", () => {
       if (st.active) resize();
