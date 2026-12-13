@@ -1220,6 +1220,14 @@
   }
   .net-invites li .ni-name { flex: 1 1 auto; font-weight: 600; color: var(--txt); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .net-invites li .ni-btn { font-size: 12px; padding: 4px 10px; cursor: pointer; }
+  /* v45：邀请好友浮层 */
+  .net-invite-friends { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 8px; }
+  .nif-head { display: flex; align-items: center; justify-content: space-between; }
+  .nif-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; max-height: 180px; overflow-y: auto; }
+  .nif-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; background: rgba(34,211,238,0.06); font-size: 12.5px; }
+  .nif-row .nif-name { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nif-row .nif-inv { font-size: 12px; padding: 4px 10px; cursor: pointer; }
+  .nif-empty { font-size: 12px; color: var(--dim); padding: 6px 2px; }
 
   /* 联机增强：操作行 / 对手在线 / 聊天 */
   .net-row3 { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -2012,6 +2020,50 @@
     --mono: "Geist Mono", "Cascadia Mono", "JetBrains Mono", Consolas, "Courier New", monospace;
     --sans: "Inter", "Helvetica Neue", "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
     --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* ========== v45 春节版风格：春节前30天 ~ 元宵节自动启用 ==========
+     只覆盖变量 + 轻量装饰，不动结构；html.festive 由脚本按农历日期加上。 */
+  html.festive {
+    --bg: #1a0708;
+    --bg-raised: #260b0d;
+    --bg-sunken: #120405;
+    --ink: #fff3e0;
+    --ink-strong: #fffaf0;
+    --muted: rgba(255, 230, 200, 0.66);
+    --faint: rgba(255, 230, 200, 0.38);
+    --line: rgba(255, 190, 120, 0.14);
+    --line-strong: rgba(255, 190, 120, 0.28);
+    --accent: #ff4d3d;
+    --accent-ink: #ffb27a;
+    --accent-glow: rgba(255, 77, 61, 0.20);
+    --danger: #ff5b5b;
+    --ok: #ffcb5c;
+    --amber: #ffcb5c;
+  }
+  html.festive body {
+    background:
+      radial-gradient(1000px 700px at 15% -10%, rgba(255, 90, 60, 0.16), transparent 60%),
+      radial-gradient(800px 600px at 95% 0%, rgba(255, 190, 80, 0.12), transparent 55%),
+      var(--bg);
+  }
+  /* 顶部灯笼串：纯 CSS，不依赖图片/字体 */
+  html.festive body::after {
+    content: "";
+    position: fixed; top: 0; left: 0; right: 0; height: 34px;
+    pointer-events: none; z-index: 5;
+    background-image:
+      radial-gradient(ellipse 16px 21px at 8% 22px, #e92818 60%, transparent 62%),
+      radial-gradient(ellipse 16px 21px at 28% 22px, #e92818 60%, transparent 62%),
+      radial-gradient(ellipse 16px 21px at 48% 22px, #e92818 60%, transparent 62%),
+      radial-gradient(ellipse 16px 21px at 68% 22px, #e92818 60%, transparent 62%),
+      radial-gradient(ellipse 16px 21px at 88% 22px, #e92818 60%, transparent 62%);
+    background-repeat: no-repeat;
+    filter: drop-shadow(0 0 6px rgba(255, 80, 40, 0.5));
+    opacity: .8;
+  }
+  html.festive .brand, html.festive h1, html.festive .hero-title {
+    text-shadow: 0 0 18px rgba(255, 120, 60, 0.35);
   }
 
   /* —— 底：深色 + 极淡网格 + 扫描线 —— */
@@ -2954,6 +3006,7 @@
   .soc-btn.danger:hover { background: rgba(255,107,107,0.12); }
   .soc-btn:disabled { opacity: .45; cursor: not-allowed; }
   .soc-btn.tiny { padding: 3px 8px; font-size: 11px; border-radius: 5px; }
+  .soc-wait { color: var(--soc-dim); font-size: 16px; padding: 0 8px; }
 
   /* —— 社交大模态框（好友 / 私信） —— */
   .soc-modal {
@@ -3639,7 +3692,8 @@
                 <span id="netPresText">等待对手…</span>
               </div>
               <div class="net-actions">
-                <button class="btn" id="btnNetInvite" type="button">发全服邀请</button>
+                <button class="btn" id="btnNetInviteFriend" type="button">邀请好友</button>
+                <button class="btn ghost" id="btnNetInvite" type="button">发全服邀请</button>
                 <button class="btn ghost" id="btnNetDraw" type="button">求和</button>
                 <button class="btn danger" id="btnNetResign" type="button">认输</button>
                 <button class="btn ghost" id="btnNetLeave" type="button" title="离开房间并清掉座位，房间会从大厅消失">退出房间</button>
@@ -3658,8 +3712,12 @@
               </div>
             </div>
             <div class="net-invites" id="netInvites" hidden>
-              <b class="muted">全服邀请</b>
+              <b class="muted">对局邀请</b>
               <ul id="netInviteList"></ul>
+            </div>
+            <div class="net-invite-friends" id="netInviteFriends" hidden>
+              <div class="nif-head"><b class="muted">邀请好友对弈</b><button class="btn ghost tiny" id="btnNifClose" type="button">关闭</button></div>
+              <div class="nif-list" id="nifList"></div>
             </div>
           </div>
 
@@ -6033,19 +6091,75 @@
       renderNetInvites();
     }
 
+    function myUid() {
+      return (window.__supabase && window.__supabase.accountId) ? window.__supabase.accountId() : "";
+    }
+    /* v45：邀请好友定向对弈 —— 打开好友列表，点某人写一条 niu␞toUid␞昵称␞房间 的邀请行 */
+    function renderInviteFriendList() {
+      var list = $("#nifList"); if (!list) return;
+      list.textContent = "";
+      var friends = (window.__soc && window.__soc.getFriends) ? window.__soc.getFriends() : {};
+      var arr = Object.keys(friends).filter(function (k) { return friends[k].status === 'friend'; })
+        .map(function (k) { return friends[k]; });
+      if (!arr.length) {
+        list.innerHTML = '<div class="nif-empty">还没有好友。先在「站内消息 → 加好友」添加好友。</div>';
+        return;
+      }
+      arr.forEach(function (f) {
+        var row = document.createElement('div'); row.className = 'nif-row';
+        var nm = document.createElement('span'); nm.className = 'nif-name'; nm.textContent = f.name;
+        var btn = document.createElement('button'); btn.className = 'btn nif-inv'; btn.textContent = '邀请';
+        btn.addEventListener('click', function () { sendFriendInvite(f); });
+        row.appendChild(nm); row.appendChild(btn); list.appendChild(row);
+      });
+    }
+    function sendFriendInvite(friend) {
+      var c = sbClient(); if (!c || !netRoom) { netStatus("先创建房间", "warn"); return; }
+      var me = cleanForShow(netMyName() || "匿名");
+      var chk = modTextLocal(me);
+      if (!chk.ok) { netStatus("邀请已拦截：" + chk.reason, "warn"); return; }
+      /* 定向邀请编码进 from 字段，避免改表结构 */
+      var code = "niu" + CHAT_SEP + friend.uid + CHAT_SEP + me + CHAT_SEP + netRoom;
+      c.from("chess_invites").insert({
+        id: "ni-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 5),
+        room: netRoom, from: code
+      }).then(function (res) {
+        if (res.error) netStatus("邀请失败：" + res.error.message, "warn");
+        else { netStatus("已邀请「" + friend.name + "」对弈，等他进房。", "ok"); toast("已邀请 " + friend.name); }
+      }).catch(function () { netStatus("邀请失败", "warn"); });
+    }
+    function openInviteFriends() {
+      var box = $("#netInviteFriends"); if (!box) return;
+      box.hidden = false;
+      /* 先拉一次好友，避免还没打开过社交面板时列表是空的 */
+      try {
+        if (window.__soc && window.__soc.refreshFriends) window.__soc.refreshFriends(renderInviteFriendList);
+        else renderInviteFriendList();
+      } catch (e) { renderInviteFriendList(); }
+    }
     function renderNetInvites() {
       var c = sbClient();
       var box = $("#netInvites");
       var list = $("#netInviteList");
       if (!c || !list) return;
-      c.from("chess_invites").select("*").order("created_at", { ascending: false }).limit(10)
+      c.from("chess_invites").select("*").order("created_at", { ascending: false }).limit(30)
         .then(function (res) {
-          var invs = (res.data || []).filter(function (x) {
-            if (x.from && x.from.indexOf("nc" + CHAT_SEP) === 0) return false; /* 聊天信箱行，不是邀请 */
-            if (x.room === netRoom) return false;
+          var meUid = myUid();
+          var invs = [];
+          (res.data || []).forEach(function (x) {
+            var f = x.from || "";
+            /* 定向邀请：niu␞<toUid>␞<from昵称>␞<room>（v45，好友邀请用） */
+            if (f.indexOf("niu" + CHAT_SEP) === 0) {
+              var p = f.split(CHAT_SEP);
+              if (p[1] !== meUid) return;                 /* 不是发给我的，不显示 */
+              invs.push({ from: p[2] || "好友", room: p[3] || x.room, created_at: x.created_at, directed: true });
+              return;
+            }
+            if (f.indexOf("nc" + CHAT_SEP) === 0) return;  /* 聊天信箱行，不是邀请 */
+            if (x.room === netRoom) return;
             var t = Date.parse(x.created_at);
             if (!isNaN(t) && Date.now() - t > 2 * 3600 * 1000) return false; /* 2 小时前的旧邀请不再列出 */
-            return true;
+            invs.push({ from: f, room: x.room, created_at: x.created_at, directed: false });
           });
           if (invs.length === 0) { if (box) box.hidden = true; return; }
           box.hidden = false;
@@ -6059,7 +6173,7 @@
               var mins = Math.max(0, Math.round((Date.now() - t) / 60000));
               ago = mins < 1 ? "刚刚" : (mins < 60 ? mins + " 分钟前" : Math.round(mins / 60) + " 小时前");
             }
-            nm.textContent = it.from + " 邀你对弈 · " + it.room + (ago ? "（" + ago + "）" : "");
+            nm.textContent = (it.directed ? "好友 " : "") + it.from + " 邀你对弈 · " + it.room + (ago ? "（" + ago + "）" : "");
             var btn = document.createElement("button"); btn.className = "btn ni-btn"; btn.textContent = "加入";
             btn.addEventListener("click", function () {
               $("#netRoomInput").value = it.room;
@@ -6229,6 +6343,8 @@
     $("#btnNetCreate").addEventListener("click", netCreate);
     $("#btnNetJoin").addEventListener("click", function () { netJoin(); });
     $("#btnNetInvite").addEventListener("click", netInvite);
+    if ($("#btnNetInviteFriend")) $("#btnNetInviteFriend").addEventListener("click", openInviteFriends);
+    if ($("#btnNifClose")) $("#btnNifClose").addEventListener("click", function () { var b = $("#netInviteFriends"); if (b) b.hidden = true; });
     $("#btnNetResume").addEventListener("click", restoreSaved);
     $("#btnNetCopy").addEventListener("click", copyRoomId);
     $("#btnNetResign").addEventListener("click", sendResign);
@@ -8871,20 +8987,40 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
   function loadFriends(cb) {
     var c = sb(), m = me();
     if (!c || !m.uid) { state.friends = {}; if (cb) cb(); return; }
-    c.from('friends').select('uid,fid,status,created_at').eq('uid', m.uid)
+    /* v45：双向查——
+       1) 别人发给我的（fid=我）：pending = 待我处理的好友申请；friend = 我同意过的
+       2) 我发给别人的（uid=我）：pending = 我发出的申请（等对方同意，不算待我处理）；friend = 好友
+       只把"待我处理的申请"和"好友"放进 state.friends，发出的申请不混进来。 */
+    c.from('friends').select('uid,fid,status,created_at')
+      .or('uid.eq.' + m.uid + ',fid.eq.' + m.uid)
       .then(function (res) {
         var rows = res.data || [];
-        var ids = rows.map(function (r) { return r.fid; });
+        var merged = {};   /* 对方 uid -> 记录 */
+        rows.forEach(function (r) {
+          var isMine = (r.uid === m.uid);       /* 我发出的 */
+          var other = isMine ? r.fid : r.uid;   /* 对方 uid */
+          if (!other || other === m.uid) return;
+          var rank = function (s) { return s === 'friend' ? 2 : (s === 'pending' ? 1 : 0); };
+          if (isMine && r.status === 'pending') {
+            /* 我发出的申请：对方还没同意 —— 只在没有别的记录时记为 outgoing */
+            if (!merged[other]) merged[other] = { uid: other, status: 'outgoing', created_at: r.created_at };
+            return;
+          }
+          if (!merged[other] || rank(r.status) > rank(merged[other].status)) {
+            merged[other] = { uid: other, status: r.status, created_at: r.created_at };
+          }
+        });
+        var ids = Object.keys(merged);
         if (!ids.length) { state.friends = {}; if (cb) cb(); return; }
         c.from('site_users').select('uid,name,avatar,email').in('uid', ids)
           .then(function (u) {
             var users = {};
             (u.data || []).forEach(function (x) { users[x.uid] = x; });
             state.friends = {};
-            rows.forEach(function (r) {
-              var u2 = users[r.fid] || { uid: r.fid, name: (r.fid || '').slice(0, 6), avatar: '' };
-              state.friends[r.fid] = {
-                uid: r.fid, name: u2.name, avatar: u2.avatar || '',
+            ids.forEach(function (fid) {
+              var r = merged[fid], u2 = users[fid] || { uid: fid, name: fid.slice(0, 6), avatar: '' };
+              state.friends[fid] = {
+                uid: fid, name: u2.name, avatar: u2.avatar || '',
                 email: u2.email || '', status: r.status, created_at: r.created_at
               };
             });
@@ -8911,12 +9047,14 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
         }
         /* 双向写：我这边 pending（等对方同意），对方那边 pending（待处理） */
         var now = new Date().toISOString();
-        c.from('friends').upsert([
-          { uid: m.uid, fid: target.uid, status: 'pending', created_at: now },
-          { uid: target.uid, fid: m.uid, status: 'pending', created_at: now }
-        ], { onConflict: 'uid,fid' }).then(function (r2) {
+        /* v45：只写对方那一条申请（uid=对方, fid=我, pending）。
+           不再给自己写 pending —— 之前自己这边也冒出"待处理申请"，点同意就绕过对方直接成好友。 */
+        c.from('friends').upsert(
+          { uid: target.uid, fid: m.uid, status: 'pending', created_at: now },
+          { onConflict: 'uid,fid' }
+        ).then(function (r2) {
           if (r2.error) { toast('申请失败：' + r2.error.message); return; }
-          toast('已发送好友申请给「' + target.name + '」');
+          toast('已发送好友申请给「' + target.name + '」，等对方同意');
           inp.value = '';
           loadFriends(function () { renderList(); });
         }).catch(function (e) { toast('申请失败：' + (e.message || e)); });
@@ -8933,9 +9071,19 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
       { uid: uid, fid: m.uid, status: 'friend', created_at: now }
     ], { onConflict: 'uid,fid' }).then(function (r) {
       if (r.error) { toast('失败：' + r.error.message); return; }
-      toast('已添加好友');
+      toast('已添加好友，现在可以私信了');
       loadFriends(function () { renderList(); });
     }).catch(function (e) { toast('失败：' + (e.message || e)); });
+  }
+  function rejectFriend(uid) {
+    /* v45：拒绝申请 —— 删掉"对方发给我的那条 pending"，对方那边会显示申请未通过 */
+    var c = sb(), m = me(); if (!c || !m.uid) return;
+    c.from('friends').delete().eq('uid', uid).eq('fid', m.uid).eq('status', 'pending')
+      .then(function (r) {
+        if (r.error) { toast('失败：' + r.error.message); return; }
+        toast('已拒绝申请');
+        loadFriends(function () { renderList(); });
+      }).catch(function (e) { toast('失败：' + (e.message || e)); });
   }
 
   /* ========== 私信配额：判断我还能不能发 ========== */
@@ -9147,10 +9295,11 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
       state._listSig = '';   /* 切回 chat 时强制重画 */
       var arr = Object.keys(state.friends).map(function (k) { return state.friends[k]; });
       var pending = arr.filter(function (x) { return x.status === 'pending'; });
+      var outgoing = arr.filter(function (x) { return x.status === 'outgoing'; });
       var friends = arr.filter(function (x) { return x.status === 'friend'; });
       if (state.tab === 'add') {
-        /* 加好友面板：显示待处理申请 + 搜索框已在底部 */
-        if (!pending.length) { box.innerHTML = '<div class="soc-empty">没有待处理的申请<br/>在下方输入昵称或邮箱发申请</div>'; }
+        /* 加好友面板：待我处理的申请（可同意/拒绝）+ 我发出的（等对方同意）+ 搜索框 */
+        if (!pending.length && !outgoing.length) { box.innerHTML = '<div class="soc-empty">没有待处理的申请<br/>在下方输入昵称或邮箱发申请</div>'; }
         else {
           pending.forEach(function (f) {
             var row = document.createElement('div');
@@ -9158,12 +9307,26 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
             row.innerHTML =
               '<span class="soc-ava">' + avaHTML(f.name, f.avatar) + '</span>' +
               '<span class="soc-row-main"><span class="soc-row-name">' + esc(f.name) + '</span>' +
-              '<span class="soc-row-sub">待你处理的好友申请</span></span>' +
+              '<span class="soc-row-sub">想加你好友</span></span>' +
+              '<button class="soc-btn tiny soc-reject" type="button">拒绝</button>' +
               '<button class="soc-btn tiny primary soc-accept" type="button">同意</button>';
             row.querySelector('.soc-accept').addEventListener('click', function (e) {
               e.stopPropagation(); acceptFriend(f.uid);
             });
+            row.querySelector('.soc-reject').addEventListener('click', function (e) {
+              e.stopPropagation(); rejectFriend(f.uid);
+            });
             box.appendChild(row);
+          });
+          outgoing.forEach(function (f) {
+            var row2 = document.createElement('div');
+            row2.className = 'soc-row';
+            row2.innerHTML =
+              '<span class="soc-ava">' + avaHTML(f.name, f.avatar) + '</span>' +
+              '<span class="soc-row-main"><span class="soc-row-name">' + esc(f.name) + '</span>' +
+              '<span class="soc-row-sub">已发出申请 · 等对方同意</span></span>' +
+              '<span class="soc-wait">…</span>';
+            box.appendChild(row2);
           });
         }
         $('socAddFoot').hidden = false;
@@ -9413,6 +9576,7 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     toast: toast,
     avaHTML: avaHTML,
     getFriends: function () { return state.friends; },
+    refreshFriends: function (cb) { loadFriends(cb || function () {}); },
     getLobby: getLobby,
     renderLobby: renderLobby,
     enterRoomUI: enterRoomUI,
@@ -9565,6 +9729,42 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
+})();
+</script>
+
+<script>
+/* ========== v45 春节风格：按农历日期自动切换（春节前30天 ~ 元宵节） ========== */
+(function () {
+  var SPRING = {
+    2024: '2024-02-10', 2025: '2025-01-29', 2026: '2026-02-17',
+    2027: '2027-02-06', 2028: '2028-01-26', 2029: '2029-02-13',
+    2030: '2030-02-03', 2031: '2031-01-23', 2032: '2032-02-11',
+    2033: '2033-01-31', 2034: '2034-02-19', 2035: '2035-02-08'
+  };
+  function inFestive(now) {
+    now = now || new Date();
+    var y = now.getFullYear();
+    /* 跨年窗口：1 月初可能仍属上一年春节的元宵后段，故查今年 + 去年 + 明年 */
+    var hit = false;
+    [y, y - 1, y + 1].forEach(function (yy) {
+      var s = SPRING[yy]; if (!s || hit) return;
+      var d = new Date(s + 'T00:00:00');
+      /* 结束到"元宵节当天结束"：春节+16天的 00:00，元宵节全天都算在内 */
+      if (now >= new Date(d.getTime() - 30 * 86400000) && now < new Date(d.getTime() + 16 * 86400000)) hit = true;
+    });
+    return hit;
+  }
+  function apply() {
+    try {
+      var html = document.documentElement;
+      if (inFestive(new Date())) html.classList.add('festive');
+      else html.classList.remove('festive');
+    } catch (e) {}
+  }
+  apply();
+  /* 跨零点时自动刷新（极少数情况） */
+  setInterval(apply, 60 * 60 * 1000);
+  window.__festive = { inFestive: inFestive, apply: apply };
 })();
 </script>
 
