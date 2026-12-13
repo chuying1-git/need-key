@@ -4519,38 +4519,89 @@
       });
     }
 
+    // 烟花种类（常规功能，非春节专属）：0 球形牡丹 1 菊花环 2 垂柳 3 双色双层 4 碎星闪烁 5 心形
+    var FW_TYPES = 6;
     function explode(x, y, hue) {
-      st.rings.push({ x, y, r: 3, max: rand(46, 92), a: 0.85, hue });
+      if (st.parts.length > 1800) return;
+      const kind = Math.floor(rand(0, FW_TYPES));
 
-      if (st.parts.length > 1500) return;
-
-      const n = 78;
-      for (let i = 0; i < n; i++) {
-        const ang = (Math.PI * 2 * i) / n + rand(-0.05, 0.05);
-        const sp = rand(1.1, 6.4);
+      function addP(ang, sp, opt) {
+        opt = opt || {};
         st.parts.push({
           x, y,
           vx: Math.cos(ang) * sp,
           vy: Math.sin(ang) * sp,
           life: 1,
-          decay: rand(0.007, 0.017),
-          hue: hue + rand(-26, 26),
-          size: rand(1.2, 2.7),
-          seed: rand(0, Math.PI * 2)
+          decay: opt.decay != null ? opt.decay : rand(0.008, 0.016),
+          hue: opt.hue != null ? opt.hue : hue + rand(-24, 24),
+          size: opt.size != null ? opt.size : rand(1.3, 2.6),
+          seed: rand(0, Math.PI * 2),
+          gravity: opt.gravity != null ? opt.gravity : 0.042,
+          drag: opt.drag != null ? opt.drag : 0.988,
+          tw: opt.tw != null ? opt.tw : 0.35,
+          trail: opt.trail ? [] : null
         });
       }
 
-      for (let i = 0; i < 14; i++) {
-        st.parts.push({
-          x, y,
-          vx: rand(-1.6, 1.6),
-          vy: rand(-1.6, 1.6),
-          life: 1,
-          decay: rand(0.02, 0.04),
-          hue: 52,
-          size: rand(2, 3.6),
-          seed: rand(0, Math.PI * 2)
+      if (kind === 0) {
+        // 球形牡丹：均匀满圆 + 中心金色闪星
+        st.rings.push({ x, y, r: 3, max: rand(48, 92), a: 0.8, hue });
+        const n = 84;
+        for (let i = 0; i < n; i++) addP((Math.PI * 2 * i) / n + rand(-0.04, 0.04), rand(1.2, 6.4), {});
+        for (let i = 0; i < 14; i++) addP(rand(0, Math.PI * 2), rand(0.3, 1.8), { hue: 52, size: rand(2, 3.4), decay: rand(0.02, 0.04) });
+
+      } else if (kind === 1) {
+        // 菊花环：速度一致形成清晰圆环 + 细长拖尾
+        st.rings.push({ x, y, r: 3, max: rand(60, 110), a: 0.7, hue });
+        const n = 96, sp = rand(4.4, 5.4);
+        for (let i = 0; i < n; i++) addP((Math.PI * 2 * i) / n, sp + rand(-0.12, 0.12), { decay: rand(0.006, 0.01), trail: true, tw: 0.18 });
+
+      } else if (kind === 2) {
+        // 垂柳：初速小、重力大、寿命长，金色下垂拖尾
+        const n = 72;
+        for (let i = 0; i < n; i++) addP((Math.PI * 2 * i) / n + rand(-0.06, 0.06), rand(1.6, 3.4), {
+          hue: (i % 3 === 0) ? 48 : hue + rand(-16, 16),
+          decay: rand(0.004, 0.008), gravity: 0.075, drag: 0.99, trail: true, tw: 0.12, size: rand(1.4, 2.4)
         });
+
+      } else if (kind === 3) {
+        // 双色双层：内圈一色、外圈另一色
+        st.rings.push({ x, y, r: 3, max: rand(40, 70), a: 0.75, hue: (hue + 180) % 360 });
+        const n1 = 56, n2 = 72;
+        for (let i = 0; i < n1; i++) addP((Math.PI * 2 * i) / n1, rand(1.4, 3.2), { hue: (hue + 180) % 360, decay: rand(0.01, 0.016) });
+        for (let i = 0; i < n2; i++) addP((Math.PI * 2 * i) / n2, rand(3.8, 5.6), { hue, decay: rand(0.008, 0.014) });
+
+      } else if (kind === 4) {
+        // 碎星闪烁：粒子小而密、剧烈闪烁
+        st.rings.push({ x, y, r: 3, max: rand(36, 64), a: 0.6, hue });
+        const n = 120;
+        for (let i = 0; i < n; i++) addP(rand(0, Math.PI * 2), rand(0.8, 5.8), {
+          hue: hue + rand(-40, 40), size: rand(0.9, 1.9), decay: rand(0.01, 0.02), tw: 0.85
+        });
+
+      } else {
+        // 心形：粒子按心形参数方程分布
+        st.rings.push({ x, y, r: 3, max: rand(40, 66), a: 0.6, hue });
+        const n = 90;
+        for (let i = 0; i < n; i++) {
+          const a = (Math.PI * 2 * i) / n;
+          // 心形：x=16sin³a, y=13cos a-5cos2a-2cos3a-cos4a
+          const hx = 16 * Math.pow(Math.sin(a), 3);
+          const hy = -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a));
+          const sc = rand(0.28, 0.34);
+          st.parts.push({
+            x: x + hx * sc, y: y + hy * sc,
+            vx: hx * sc * 0.02, vy: hy * sc * 0.02,
+            life: 1, decay: rand(0.008, 0.013),
+            hue: hue + rand(-14, 14), size: rand(1.4, 2.4),
+            seed: rand(0, Math.PI * 2), gravity: 0.02, drag: 0.99, tw: 0.25, trail: null
+          });
+        }
+      }
+
+      // 收尾金色闪星（除垂柳外）
+      if (kind !== 2 && st.parts.length < 1700) {
+        for (let i = 0; i < 12; i++) addP(rand(0, Math.PI * 2), rand(0.2, 1.6), { hue: 52, size: rand(2, 3.4), decay: rand(0.02, 0.04), tw: 0.6 });
       }
     }
 
@@ -4604,9 +4655,20 @@
 
       for (let i = st.parts.length - 1; i >= 0; i--) {
         const p = st.parts[i];
-        p.vy += 0.042;
-        p.vx *= 0.988;
-        p.vy *= 0.988;
+        // 拖尾粒子：先画一条短线再移动
+        if (p.trail) {
+          ctx.globalAlpha = clamp(p.life, 0, 1) * 0.5;
+          ctx.strokeStyle = "hsl(" + p.hue + ",100%,70%)";
+          ctx.lineWidth = Math.max(0.6, p.size * 0.7);
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x - p.vx * 2.2, p.y - p.vy * 2.2);
+          ctx.stroke();
+        }
+        p.vy += (p.gravity != null ? p.gravity : 0.042);
+        const dr = p.drag != null ? p.drag : 0.988;
+        p.vx *= dr;
+        p.vy *= dr;
         p.x += p.vx;
         p.y += p.vy;
         p.life -= p.decay;
@@ -4616,7 +4678,8 @@
           continue;
         }
 
-        const twinkle = 0.65 + 0.35 * Math.sin(t * 0.012 + p.seed);
+        const twAmt = p.tw != null ? p.tw : 0.35;
+        const twinkle = (1 - twAmt) + twAmt * Math.sin(t * 0.014 + p.seed);
         ctx.globalAlpha = clamp(p.life, 0, 1) * twinkle;
         ctx.fillStyle = "hsl(" + p.hue + ",100%,68%)";
         ctx.beginPath();
