@@ -8761,10 +8761,53 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     SYS_UID: '__system__',   // 系统通知（管理消息）伪会话 uid
     sysMsgs: [],             // 管理员/站长发的通知
     sysSeen: 0,              // 本机已读到的最新通知 id（localStorage）
+    readMark: {},            // uid -> 我读到的该会话最后一条消息 id（localStorage）
     _listSig: '',            // 列表渲染签名：数据没变就不重画（防闪烁）
     _msgSig: ''              // 消息渲染签名：数据没变就不重画（防闪烁）
   };
   try { state.sysSeen = Number(localStorage.getItem('nk-sys-seen') || 0) || 0; } catch (e) {}
+  try { state.readMark = JSON.parse(localStorage.getItem('nk-readmark') || '{}') || {}; } catch (e) { state.readMark = {}; }
+  function markConvRead(uid) {
+    /* 把某个会话"我读到的最后一条消息 id"记下来并持久化。
+       轮询重算未读时只数 id 大于这个值的，避免打开过却被当成未读、红点恒亮。 */
+    var c = sb(), m = me(); if (!c || !m.uid || !uid) return;
+    var since = new Date(Date.now() - DAY).toISOString();
+    c.from('dm_messages').select('id')
+      .or('and(sender.eq.' + m.uid + ',receiver.eq.' + uid + '),and(sender.eq.' + uid + ',receiver.eq.' + m.uid + ')')
+      .gte('created_at', since).order('id', { ascending: false }).limit(1)
+      .then(function (res) {
+        var rows = res.data || [];
+        if (rows.length) {
+          state.readMark[uid] = rows[0].id;
+          try { localStorage.setItem('nk-readmark', JSON.stringify(state.readMark)); } catch (e) {}
+        }
+        state.unread[uid] = 0;
+        renderList(); updateBadge();
+      }).catch(function () { state.unread[uid] = 0; renderList(); updateBadge(); });
+  }
+  function markAllConvRead() {
+    /* 打开社交面板即视为"看到了所有消息"：把每个有未读的会话读到最新，
+       并立即把头像红点清掉。轮询重算时用 readMark 判定，红点不会复活。 */
+    var c = sb(), m = me(); if (!c || !m.uid) return;
+    var since = new Date(Date.now() - DAY).toISOString();
+    c.from('dm_messages').select('id,sender,receiver')
+      .or('sender.eq.' + m.uid + ',receiver.eq.' + m.uid)
+      .gte('created_at', since).order('id', { ascending: false })
+      .then(function (res) {
+        (res.data || []).forEach(function (x) {
+          var other = x.sender === m.uid ? x.receiver : x.sender;
+          if (x.receiver !== m.uid) return;              /* 只记别人发来的 */
+          if ((x.id || 0) <= (state.readMark[other] || 0)) return;  /* 已是最新，跳过 */
+          if (!state.readMark[other] || (x.id || 0) > state.readMark[other]) state.readMark[other] = x.id;
+        });
+        try { localStorage.setItem('nk-readmark', JSON.stringify(state.readMark)); } catch (e) {}
+        state.unread = {};
+        renderList(); updateBadge();
+      }).catch(function () {});
+    /* 立刻清一次视觉红点，不等网络回来 */
+    Object.keys(state.unread).forEach(function (k) { state.unread[k] = 0; });
+    updateBadge();
+  }
 
   /* ========== 登录时把用户写进 site_users ========== */
   function upsertMe() {
@@ -9005,7 +9048,7 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     }
     var since = new Date(Date.now() - DAY).toISOString();
     /* 拉所有与我有关的消息，找最近联系人 + 未读 */
-    c.from('dm_messages').select('sender,receiver,body,created_at,revoked')
+    c.from('dm_messages').select('id,sender,receiver,body,created_at,revoked')
       .or('sender.eq.' + m.uid + ',receiver.eq.' + m.uid)
       .gte('created_at', since).order('created_at', { ascending: false })
       .then(function (res) {
@@ -9014,12 +9057,13 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
         rows.forEach(function (x) {
           var other = x.sender === m.uid ? x.receiver : x.sender;
           if (!convs[other]) convs[other] = { uid: other, last: x, unread: 0 };
-          if (x.receiver === m.uid && !x.revoked) convs[other].unread++;
+          /* v44：只数"我读过的位置之后"对方发来的消息。
+             旧逻辑把所有对方消息都算未读，打开清成 0 后又被轮询重算回来，红点恒亮。 */
+          if (x.receiver === m.uid && !x.revoked && (x.id || 0) > (state.readMark[other] || 0)) convs[other].unread++;
         });
-        /* unread 只算对方发的最后一条之后我有没有看过 —— 简化为对方发的都算未读，打开即清 */
         state.unread = {};
         Object.keys(convs).forEach(function (k) { state.unread[k] = convs[k].unread; });
-        renderList();
+        renderList(); updateBadge();
       }).catch(function () { renderList(); });
   }
 
@@ -9162,7 +9206,8 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     loadFriends(function () {
       loadQuota(uid, function () {
         loadMsgs(uid, function () {
-          state.unread[uid] = 0;
+          /* v44：记住读到哪条，防止轮询把旧消息重新算成未读、红点恒亮 */
+          markConvRead(uid);
           renderMsgs(); renderList(); updateQuotaUI();
         });
       });
@@ -9294,9 +9339,10 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     $('socModal').hidden = false;
     switchTab('chat');
     upsertMe();
-    /* v43：系统通知在列表里已显示预览，打开面板即视为已读，红点随之清掉
-       （否则用户看到消息了红点却一直挂着，像"没新消息却有红点"） */
+    /* v44：打开面板 = 看到了所有消息。系统通知 + 所有会话一起标已读，
+       并用 readMark 记住位置，轮询重算时红点不再复活。 */
     loadSysMsgs(function () { markSysRead(); updateBadge(); loadFriends(function () { refreshList(); }); });
+    markAllConvRead();
     startPolling();
   }
   function closeSoc() { $('socModal').hidden = true; stopPolling(); }
