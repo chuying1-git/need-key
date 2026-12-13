@@ -860,6 +860,7 @@
   .video-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    align-items: start;
     gap: 20px;
     max-width: 1200px;
   }
@@ -873,7 +874,8 @@
   }
   .video-card:hover { transform: translateY(-4px); border-color: rgba(169, 197, 209, 0.32); box-shadow: 0 20px 44px rgba(0, 0, 0, 0.42); }
   .video-frame { position: relative; background: #000; }
-  .video-frame video { width: 100%; height: 178px; object-fit: cover; display: block; }
+  /* v49：视频按原始比例完整显示，不再用 cover 裁切（竖屏视频之前被裁成横屏、人像不完整） */
+  .video-frame video { width: 100%; height: auto; max-height: 560px; object-fit: contain; display: block; }
   .video-badge {
     position: absolute;
     top: 10px; left: 10px;
