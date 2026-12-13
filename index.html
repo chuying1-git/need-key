@@ -820,9 +820,9 @@
   }
   /* v47 春节：万家灯火城市剪影（仅 festive 显示，pointer-events:none 不挡烟花点击） */
   .festive-cityscape {
-    position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 42%;
+    position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 34%; min-height: 150px;
     z-index: 1; pointer-events: none; display: none;
-    filter: drop-shadow(0 0 12px rgba(255, 160, 60, 0.35));
+    filter: drop-shadow(0 0 14px rgba(255, 150, 60, 0.28));
   }
   html.festive .festive-cityscape { display: block; }
   .stage-hud {
@@ -3414,32 +3414,53 @@
       <div class="stage">
         <canvas id="fw"></canvas>
         <!-- 春节：万家灯火（城市剪影 + 暖黄窗光），仅 festive 时显示，不挡点击 -->
-        <svg class=" festive-cityscape" id="fwCity" viewBox="0 0 1200 180" preserveAspectRatio="none" aria-hidden="true">
+        <svg class="festive-cityscape" id="fwCity" viewBox="0 0 1200 200" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
           <defs>
-            <linearGradient id="cityGlow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b0a12" stop-opacity="0"/><stop offset="1" stop-color="#1a0608"/></linearGradient>
-            <radialGradient id="winGlow"><stop offset="0" stop-color="#ffe6a0"/><stop offset="1" stop-color="#ff9d2e" stop-opacity="0"/></radialGradient>
+            <linearGradient id="skyGlow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff7a2e" stop-opacity="0"/><stop offset="1" stop-color="#ff5a1e" stop-opacity=".16"/></linearGradient>
+            <linearGradient id="houseG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#24121a"/><stop offset="1" stop-color="#0a060c"/></linearGradient>
+            <radialGradient id="winGlow"><stop offset="0" stop-color="#ffe6a0" stop-opacity=".9"/><stop offset="1" stop-color="#ff9d2e" stop-opacity="0"/></radialGradient>
+            <linearGradient id="roofG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a1620"/><stop offset="1" stop-color="#1a0a10"/></linearGradient>
           </defs>
-          <g fill="url(#cityGlow)">
-            <rect x="0" y="120" width="1200" height="60"/>
-            <rect x="30" y="70" width="90" height="110"/><rect x="140" y="95" width="70" height="85"/>
-            <rect x="225" y="55" width="100" height="125"/><rect x="345" y="100" width="80" height="80"/>
-            <rect x="440" y="40" width="110" height="140"/><rect x="565" y="85" width="75" height="95"/>
-            <rect x="655" y="65" width="95" height="115"/><rect x="765" y="105" width="85" height="75"/>
-            <rect x="865" y="50" width="105" height="130"/><rect x="985" y="90" width="80" height="90"/>
-            <rect x="1080" y="75" width="100" height="105"/>
+          <rect x="0" y="0" width="1200" height="200" fill="url(#skyGlow)"/>
+          <!-- 远景山影 -->
+          <path d="M0 150 Q120 118 240 146 T480 142 T720 148 T960 140 T1200 148 V200 H0Z" fill="#160b12" opacity=".7"/>
+          <!-- 中式屋檐建筑群：翘角屋顶 + 屋身 -->
+          <g fill="url(#houseG)" stroke="#5a2a24" stroke-width="1.2">
+            <!-- 屋1 -->
+            <path d="M40 120 q50-14 100 0 l-8 8 H48z" fill="url(#roofG)" stroke="#8a4a30"/>
+            <path d="M36 120 q4-10 8-2 M144 120 q-4-10-8-2" fill="none" stroke="#c98a4a" stroke-width="1.6"/>
+            <rect x="50" y="128" width="80" height="72"/>
+            <!-- 屋2 -->
+            <path d="M200 100 q70-18 140 0 l-10 9 H210z" fill="url(#roofG)" stroke="#8a4a30"/>
+            <path d="M194 100 q5-12 10-2 M346 100 q-5-12-10-2" fill="none" stroke="#c98a4a" stroke-width="1.8"/>
+            <rect x="214" y="109" width="112" height="91"/>
+            <!-- 屋3 高楼 -->
+            <path d="M420 60 q85-22 170 0 l-12 10 H432z" fill="url(#roofG)" stroke="#8a4a30"/>
+            <path d="M414 60 q6-14 12-3 M596 60 q-6-14-12-3" fill="none" stroke="#c98a4a" stroke-width="2"/>
+            <rect x="438" y="70" width="134" height="130"/>
+            <!-- 屋4 -->
+            <path d="M660 108 q60-16 120 0 l-9 9 H669z" fill="url(#roofG)" stroke="#8a4a30"/>
+            <path d="M654 108 q4-11 9-2 M786 108 q-4-11-9-2" fill="none" stroke="#c98a4a" stroke-width="1.7"/>
+            <rect x="674" y="117" width="92" height="83"/>
+            <!-- 屋5 -->
+            <path d="M880 80 q75-20 150 0 l-11 9 H891z" fill="url(#roofG)" stroke="#8a4a30"/>
+            <path d="M874 80 q5-13 11-2 M1036 80 q-5-13-11-2" fill="none" stroke="#c98a4a" stroke-width="1.9"/>
+            <rect x="896" y="89" width="118" height="111"/>
           </g>
-          <g fill="#ffcf6a" opacity=".9">
-            <rect x="45" y="85" width="8" height="11"/><rect x="65" y="85" width="8" height="11"/><rect x="85" y="105" width="8" height="11"/>
-            <rect x="155" y="110" width="8" height="11"/><rect x="180" y="110" width="8" height="11"/>
-            <rect x="245" y="70" width="8" height="11"/><rect x="270" y="70" width="8" height="11"/><rect x="295" y="95" width="8" height="11"/><rect x="245" y="120" width="8" height="11"/>
-            <rect x="360" y="115" width="8" height="11"/><rect x="390" y="115" width="8" height="11"/>
-            <rect x="460" y="55" width="8" height="11"/><rect x="485" y="55" width="8" height="11"/><rect x="510" y="55" width="8" height="11"/><rect x="460" y="85" width="8" height="11"/><rect x="510" y="85" width="8" height="11"/>
-            <rect x="580" y="100" width="8" height="11"/><rect x="610" y="100" width="8" height="11"/>
-            <rect x="675" y="80" width="8" height="11"/><rect x="705" y="80" width="8" height="11"/><rect x="675" y="110" width="8" height="11"/>
-            <rect x="785" y="120" width="8" height="11"/><rect x="815" y="120" width="8" height="11"/>
-            <rect x="885" y="65" width="8" height="11"/><rect x="915" y="65" width="8" height="11"/><rect x="945" y="65" width="8" height="11"/><rect x="885" y="100" width="8" height="11"/><rect x="945" y="100" width="8" height="11"/>
-            <rect x="1000" y="105" width="8" height="11"/><rect x="1030" y="105" width="8" height="11"/>
-            <rect x="1095" y="90" width="8" height="11"/><rect x="1125" y="90" width="8" height="11"/><rect x="1155" y="90" width="8" height="11"/>
+          <!-- 窗格：暖光晕 + 木格窗 -->
+          <g>
+            <g fill="url(#winGlow)"><circle cx="90" cy="150" r="22"/><circle cx="270" cy="140" r="24"/><circle cx="505" cy="120" r="28"/><circle cx="720" cy="150" r="22"/><circle cx="955" cy="130" r="26"/></g>
+            <g fill="#ffd27a" stroke="#7a3a1e" stroke-width="1">
+              <rect x="72" y="140" width="14" height="18"/><rect x="94" y="140" width="14" height="18"/>
+              <rect x="252" y="128" width="14" height="18"/><rect x="274" y="128" width="14" height="18"/><rect x="296" y="128" width="14" height="18"/>
+              <rect x="470" y="102" width="14" height="18"/><rect x="498" y="102" width="14" height="18"/><rect x="526" y="102" width="14" height="18"/>
+              <rect x="476" y="140" width="14" height="18"/><rect x="520" y="140" width="14" height="18"/>
+              <rect x="702" y="140" width="14" height="18"/><rect x="724" y="140" width="14" height="18"/>
+              <rect x="936" y="116" width="14" height="18"/><rect x="962" y="116" width="14" height="18"/><rect x="988" y="116" width="14" height="18"/>
+            </g>
+            <g stroke="#7a3a1e" stroke-width=".8" opacity=".7">
+              <path d="M79 140v18M101 140v18M259 128v18M281 128v18M303 128v18M477 102v18M505 102v18M533 102v18M709 140v18M731 140v18M943 116v18M969 116v18M995 116v18"/>
+            </g>
           </g>
         </svg>
         <div class="stage-hud">
