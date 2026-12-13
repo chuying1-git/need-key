@@ -2047,29 +2047,19 @@
       radial-gradient(800px 600px at 95% 0%, rgba(255, 190, 80, 0.12), transparent 55%),
       var(--bg);
   }
-  /* 顶部灯笼串：纯 CSS，不依赖图片/字体。灯身 + 金边 + 竖向灯骨 + 流苏 */
-  html.festive body::after {
-    content: "";
-    position: fixed; top: 0; left: 0; right: 0; height: 60px;
-    pointer-events: none; z-index: 5;
-    background-image:
-      /* 流苏（底部红线） */
-      linear-gradient(#ffcf6a, #ffcf6a), linear-gradient(#ffcf6a, #ffcf6a), linear-gradient(#ffcf6a, #ffcf6a), linear-gradient(#ffcf6a, #ffcf6a), linear-gradient(#ffcf6a, #ffcf6a),
-      /* 灯身（红渐变 + 金边） */
-      radial-gradient(ellipse 15px 19px at 8% 26px, #ff5a2a 0%, #d81b0c 72%, #ffd06a 100%),
-      radial-gradient(ellipse 15px 19px at 28% 26px, #ff5a2a 0%, #d81b0c 72%, #ffd06a 100%),
-      radial-gradient(ellipse 15px 19px at 48% 26px, #ff5a2a 0%, #d81b0c 72%, #ffd06a 100%),
-      radial-gradient(ellipse 15px 19px at 68% 26px, #ff5a2a 0%, #d81b0c 72%, #ffd06a 100%),
-      radial-gradient(ellipse 15px 19px at 88% 26px, #ff5a2a 0%, #d81b0c 72%, #ffd06a 100%);
-    background-repeat: no-repeat;
-    background-size:
-      2px 9px, 2px 9px, 2px 9px, 2px 9px, 2px 9px,
-      30px 38px, 30px 38px, 30px 38px, 30px 38px, 30px 38px;
-    background-position:
-      8% 44px, 28% 44px, 48% 44px, 68% 44px, 88% 44px,
-      8% 22px, 28% 22px, 48% 22px, 68% 22px, 88% 22px;
-    filter: drop-shadow(0 0 5px rgba(255, 90, 40, 0.55));
-    opacity: .85;
+  /* 顶部灯笼串：内联 SVG 矢量灯笼（真实矢量，不依赖 emoji 字体） */
+  .festive-lanterns { display: none; }
+  html.festive .festive-lanterns {
+    display: flex; gap: 14px; align-items: flex-start;
+    margin: 0 0 18px 2px; padding: 0;
+    filter: drop-shadow(0 0 8px rgba(255, 90, 40, 0.5));
+  }
+  html.festive .festive-lanterns svg { animation: lantern-sway 3.4s ease-in-out infinite alternate; }
+  html.festive .festive-lanterns svg:nth-child(2n) { animation-delay: -1.1s; }
+  html.festive .festive-lanterns svg:nth-child(3n) { animation-delay: -2.2s; }
+  @keyframes lantern-sway {
+    from { transform: translateY(-2px) rotate(-1.5deg); }
+    to   { transform: translateY(2px) rotate(1.5deg); }
   }
   html.festive .brand, html.festive h1, html.festive .hero-title {
     text-shadow: 0 0 18px rgba(255, 120, 60, 0.35);
@@ -3279,9 +3269,16 @@
     <!-- 主页 -->
     <section id="home" class="page active">
       <div class="hero">
+        <div class="festive-lanterns" aria-hidden="true">
+          <svg viewBox="0 0 44 76" width="34" height="60"><g stroke="#ffd06a" stroke-width="1.4" fill="none"><path d="M22 2v6" stroke="#caa24a"/><rect x="16" y="7" width="12" height="3" rx="1" fill="#ffd06a" stroke="none"/><path d="M22 10c-11 3-14 12-14 22s3 19 14 22c11-3 14-12 14-22S33 13 22 10z" fill="#e82616" stroke="#ffd06a"/><path d="M22 10c-5 6-6 24 0 44M22 10c5 6 6 24 0 44" stroke="#ffb03a" opacity=".65"/><rect x="16" y="52" width="12" height="3" rx="1" fill="#ffd06a" stroke="none"/><path d="M22 55v6M19 61h6M20 61v7M22 61v8M24 61v7" stroke="#ffd06a"/></g></svg>
+          <svg viewBox="0 0 44 76" width="34" height="60"><g stroke="#ffd06a" stroke-width="1.4" fill="none"><path d="M22 2v6" stroke="#caa24a"/><rect x="16" y="7" width="12" height="3" rx="1" fill="#ffd06a" stroke="none"/><path d="M22 10c-11 3-14 12-14 22s3 19 14 22c11-3 14-12 14-22S33 13 22 10z" fill="#e82616" stroke="#ffd06a"/><path d="M22 10c-5 6-6 24 0 44M22 10c5 6 6 24 0 44" stroke="#ffb03a" opacity=".65"/><rect x="16" y="52" width="12" height="3" rx="1" fill="#ffd06a" stroke="none"/><path d="M22 55v6M19 61h6M20 61v7M22 61v8M24 61v7" stroke="#ffd06a"/></g></svg>
+          <svg viewBox="0 0 44 76" width="34" height="60"><g stroke="#ffd06a" stroke-width="1.4" fill="none"><path d="M22 2v6" stroke="#caa24a"/><rect x="16" y="7" width="12" height="3" rx="1" fill="#ffd06a" stroke="none"/><path d="M22 10c-11 3-14 12-14 22s3 19 14 22c11-3 14-12 14-22S33 13 22 10z" fill="#e82616" stroke="#ffd06a"/><path d="M22 10c-5 6-6 24 0 44M22 10c5 6 6 24 0 44" stroke="#ffb03a" opacity=".65"/><rect x="16" y="52" width="12" height="3" rx="1" fill="#ffd06a" stroke="none"/><path d="M22 55v6M19 61h6M20 61v7M22 61v8M24 61v7" stroke="#ffd06a"/></g></svg>
+          <svg viewBox="0 0 44 76" width="34" height="60"><g stroke="#ffd06a" stroke-width="1.4" fill="none"><path d="M22 2v6" stroke="#caa24a"/><rect x="16" y="7" width="12" height="3" rx="1" fill="#ffd06a" stroke="none"/><path d="M22 10c-11 3-14 12-14 22s3 19 14 22c11-3 14-12 14-22S33 13 22 10z" fill="#e82616" stroke="#ffd06a"/><path d="M22 10c-5 6-6 24 0 44M22 10c5 6 6 24 0 44" stroke="#ffb03a" opacity=".65"/><rect x="16" y="52" width="12" height="3" rx="1" fill="#ffd06a" stroke="none"/><path d="M22 55v6M19 61h6M20 61v7M22 61v8M24 61v7" stroke="#ffd06a"/></g></svg>
+          <svg viewBox="0 0 44 76" width="34" height="60"><g stroke="#ffd06a" stroke-width="1.4" fill="none"><path d="M22 2v6" stroke="#caa24a"/><rect x="16" y="7" width="12" height="3" rx="1" fill="#ffd06a" stroke="none"/><path d="M22 10c-11 3-14 12-14 22s3 19 14 22c11-3 14-12 14-22S33 13 22 10z" fill="#e82616" stroke="#ffd06a"/><path d="M22 10c-5 6-6 24 0 44M22 10c5 6 6 24 0 44" stroke="#ffb03a" opacity=".65"/><rect x="16" y="52" width="12" height="3" rx="1" fill="#ffd06a" stroke="none"/><path d="M22 55v6M19 61h6M20 61v7M22 61v8M24 61v7" stroke="#ffd06a"/></g></svg>
+        </div>
         <div class="eyebrow"><span class="live-dot"></span> PORTAL ONLINE · 2026</div>
-        <h1 class="title">欢迎来到<br /><span class="grad">我的网站</span></h1>
-        <p class="sub">由 <b>笑脸</b> 制作 · 一个藏了点东西的地方。</p>
+        <h1 class="title" id="heroTitle">欢迎来到<br /><span class="grad">我的网站</span></h1>
+        <p class="sub" id="heroSub">由 <b>笑脸</b> 制作 · 一个藏了点东西的地方。</p>
 
         <div class="chips">
           <a class="chip" href="https://www.douyin.com/" target="_blank" rel="noopener">
@@ -9796,11 +9793,31 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     if (p === 'off') return false;
     return inFestive(new Date());
   }
+  var heroTitle, heroSub, origTitle, origSub;
+  function cacheHero() {
+    heroTitle = document.getElementById('heroTitle');
+    heroSub = document.getElementById('heroSub');
+    if (heroTitle) origTitle = heroTitle.innerHTML;
+    if (heroSub) origSub = heroSub.innerHTML;
+  }
+  function applyHero(on) {
+    if (!heroTitle || origTitle == null) return;
+    if (on) {
+      heroTitle.innerHTML = '新春快乐<br /><span class="grad">万事如意</span>';
+      if (heroSub) heroSub.innerHTML = '🧧 祝你 <b>新年大吉</b> · 阖家幸福 · 岁岁平安';
+    } else {
+      heroTitle.innerHTML = origTitle;
+      if (heroSub && origSub != null) heroSub.innerHTML = origSub;
+    }
+  }
   function apply() {
+    var on = false;
     try {
+      on = isOn();
       var html = document.documentElement;
-      if (isOn()) html.classList.add('festive');
+      if (on) html.classList.add('festive');
       else html.classList.remove('festive');
+      applyHero(on);
     } catch (e) {}
     updateBtn();
   }
@@ -9821,6 +9838,7 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     });
     updateBtn();
   }
+  cacheHero();
   apply();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindBtn);
   else bindBtn();
