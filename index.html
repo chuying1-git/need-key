@@ -9776,6 +9776,12 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     apply(); updateBtn();
   }
   function isOn() {
+    /* URL 参数优先级最高：?festive=1 强制开、?festive=0 强制关，方便分享链接直接预览 */
+    try {
+      var u = new URLSearchParams(location.search);
+      if (u.get('festive') === '1') return true;
+      if (u.get('festive') === '0') return false;
+    } catch (e) {}
     var p = pref();
     if (p === 'on') return true;
     if (p === 'off') return false;
