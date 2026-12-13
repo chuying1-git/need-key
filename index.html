@@ -3277,13 +3277,37 @@
 </div>
 
 <!-- ========== 应用 ========== -->
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true"><defs>
+<symbol id="lantern" viewBox="0 0 64 104">
+  <defs>
+    <linearGradient id="lg-body" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#961007"/><stop offset="0.35" stop-color="#e01b0e"/><stop offset="0.6" stop-color="#ff4a28"/><stop offset="1" stop-color="#8e0d05"/></linearGradient>
+    <linearGradient id="lg-cap" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffeeb0"/><stop offset="1" stop-color="#c1912c"/></linearGradient>
+    <radialGradient id="lg-glow"><stop offset="0" stop-color="#ff9a3c" stop-opacity=".5"/><stop offset="1" stop-color="#ff9a3c" stop-opacity="0"/></radialGradient>
+  </defs>
+  <ellipse cx="32" cy="52" rx="31" ry="44" fill="url(#lg-glow)"/>
+  <path d="M32 1v8" stroke="#c9962e" stroke-width="2"/>
+  <circle cx="32" cy="9" r="2.6" fill="none" stroke="#ffe9a8" stroke-width="1.6"/>
+  <path d="M23 13h18l3 6H20z" fill="url(#lg-cap)" stroke="#8c641a" stroke-width=".6"/>
+  <rect x="19" y="19" width="26" height="3" rx="1.5" fill="url(#lg-cap)"/>
+  <path d="M32 22c-13 0-20 9-20 22s7 22 20 22 20-9 20-22-7-22-20-22z" fill="url(#lg-body)" stroke="#ffd98f" stroke-width="1.3"/>
+  <g fill="none" stroke="#ffd98f" stroke-width=".9" opacity=".78"><path d="M32 22c-7 8-9 30 0 44"/><path d="M32 22c7 8 9 30 0 44"/><path d="M22 24c-4 10-4 28 0 38"/><path d="M42 24c4 10 4 28 0 38"/></g>
+  <path d="M13 33h38M13 55h38" stroke="#ffd98f" stroke-width=".5" opacity=".4"/>
+  <circle cx="32" cy="44" r="9.5" fill="#fff4d6" stroke="#c9962e" stroke-width="1.1"/>
+  <text x="32" y="48.6" text-anchor="middle" font-size="11.5" font-weight="700" fill="#b31208" font-family="serif">福</text>
+  <rect x="19" y="65" width="26" height="3" rx="1.5" fill="url(#lg-cap)"/>
+  <path d="M21 68h22l-3 6H24z" fill="url(#lg-cap)" stroke="#8c641a" stroke-width=".6"/>
+  <path d="M32 74v4" stroke="#c9962e" stroke-width="1.6"/>
+  <circle cx="32" cy="79" r="2.6" fill="#ffe9a8"/>
+  <g stroke="#e0a83a" stroke-width="1.2" stroke-linecap="round"><path d="M32 82v17M28.5 82v15M35.5 82v15M25 82v13M39 82v13"/></g>
+</symbol>
+</defs></svg>
 <div id="shell">
   <aside id="sidebar">
     <div class="brand">
       <div class="brand-orb">
         <span class="orb-letter">S</span>
         <!-- v48 春节：品牌位的小灯笼（仅 festive 显示） -->
-        <svg class="orb-festive" viewBox="0 0 44 76" aria-hidden="true"><g stroke="#ffe0a0" stroke-width="2" fill="none"><path d="M22 3v5" stroke="#caa24a"/><rect x="15" y="8" width="14" height="3" rx="1" fill="#ffe0a0" stroke="none"/><path d="M22 11c-12 3-15 13-15 23s3 20 15 23c12-3 15-13 15-23S34 14 22 11z" fill="#e82616" stroke="#ffe0a0"/><path d="M22 11c-6 7-7 26 0 46M22 11c6 7 7 26 0 46" stroke="#ffb03a" opacity=".7"/><rect x="15" y="54" width="14" height="3" rx="1" fill="#ffe0a0" stroke="none"/><path d="M22 57v6M18 63h8M19 63v7M22 63v9M25 63v7" stroke="#ffe0a0"/></g></svg>
+        <svg class="orb-festive" viewBox="0 0 64 104" width="34" height="60"><use href="#lantern"/></svg>
       </div>
       <div class="brand-text">
         <b>SMILE</b>
@@ -3314,9 +3338,9 @@
     </div>
 
     <div class="side-festive" aria-hidden="true">
-      <svg viewBox="0 0 44 76" width="20" height="34"><g stroke="#ffd06a" stroke-width="1.6" fill="none"><path d="M22 2v6" stroke="#caa24a"/><rect x="16" y="7" width="12" height="3" rx="1" fill="#ffd06a" stroke="none"/><path d="M22 10c-11 3-14 12-14 22s3 19 14 22c11-3 14-12 14-22S33 13 22 10z" fill="#e82616" stroke="#ffd06a"/><path d="M22 55v6M19 61h6M20 61v7M22 61v8M24 61v7" stroke="#ffd06a"/></g></svg>
+      <svg viewBox="0 0 64 104" width="20" height="34"><use href="#lantern"/></svg>
       <span>新春大吉 · 岁岁平安</span>
-      <svg viewBox="0 0 44 76" width="20" height="34"><g stroke="#ffd06a" stroke-width="1.6" fill="none"><path d="M22 2v6" stroke="#caa24a"/><rect x="16" y="7" width="12" height="3" rx="1" fill="#ffd06a" stroke="none"/><path d="M22 10c-11 3-14 12-14 22s3 19 14 22c11-3 14-12 14-22S33 13 22 10z" fill="#e82616" stroke="#ffd06a"/><path d="M22 55v6M19 61h6M20 61v7M22 61v8M24 61v7" stroke="#ffd06a"/></g></svg>
+      <svg viewBox="0 0 64 104" width="20" height="34"><use href="#lantern"/></svg>
     </div>
 
     <div class="side-foot">
@@ -3330,11 +3354,11 @@
     <section id="home" class="page active">
       <div class="hero">
         <div class="festive-lanterns" aria-hidden="true">
-          <svg viewBox="0 0 44 76" width="34" height="60"><g stroke="#ffd06a" stroke-width="1.4" fill="none"><path d="M22 2v6" stroke="#caa24a"/><rect x="16" y="7" width="12" height="3" rx="1" fill="#ffd06a" stroke="none"/><path d="M22 10c-11 3-14 12-14 22s3 19 14 22c11-3 14-12 14-22S33 13 22 10z" fill="#e82616" stroke="#ffd06a"/><path d="M22 10c-5 6-6 24 0 44M22 10c5 6 6 24 0 44" stroke="#ffb03a" opacity=".65"/><rect x="16" y="52" width="12" height="3" rx="1" fill="#ffd06a" stroke="none"/><path d="M22 55v6M19 61h6M20 61v7M22 61v8M24 61v7" stroke="#ffd06a"/></g></svg>
-          <svg viewBox="0 0 44 76" width="34" height="60"><g stroke="#ffd06a" stroke-width="1.4" fill="none"><path d="M22 2v6" stroke="#caa24a"/><rect x="16" y="7" width="12" height="3" rx="1" fill="#ffd06a" stroke="none"/><path d="M22 10c-11 3-14 12-14 22s3 19 14 22c11-3 14-12 14-22S33 13 22 10z" fill="#e82616" stroke="#ffd06a"/><path d="M22 10c-5 6-6 24 0 44M22 10c5 6 6 24 0 44" stroke="#ffb03a" opacity=".65"/><rect x="16" y="52" width="12" height="3" rx="1" fill="#ffd06a" stroke="none"/><path d="M22 55v6M19 61h6M20 61v7M22 61v8M24 61v7" stroke="#ffd06a"/></g></svg>
-          <svg viewBox="0 0 44 76" width="34" height="60"><g stroke="#ffd06a" stroke-width="1.4" fill="none"><path d="M22 2v6" stroke="#caa24a"/><rect x="16" y="7" width="12" height="3" rx="1" fill="#ffd06a" stroke="none"/><path d="M22 10c-11 3-14 12-14 22s3 19 14 22c11-3 14-12 14-22S33 13 22 10z" fill="#e82616" stroke="#ffd06a"/><path d="M22 10c-5 6-6 24 0 44M22 10c5 6 6 24 0 44" stroke="#ffb03a" opacity=".65"/><rect x="16" y="52" width="12" height="3" rx="1" fill="#ffd06a" stroke="none"/><path d="M22 55v6M19 61h6M20 61v7M22 61v8M24 61v7" stroke="#ffd06a"/></g></svg>
-          <svg viewBox="0 0 44 76" width="34" height="60"><g stroke="#ffd06a" stroke-width="1.4" fill="none"><path d="M22 2v6" stroke="#caa24a"/><rect x="16" y="7" width="12" height="3" rx="1" fill="#ffd06a" stroke="none"/><path d="M22 10c-11 3-14 12-14 22s3 19 14 22c11-3 14-12 14-22S33 13 22 10z" fill="#e82616" stroke="#ffd06a"/><path d="M22 10c-5 6-6 24 0 44M22 10c5 6 6 24 0 44" stroke="#ffb03a" opacity=".65"/><rect x="16" y="52" width="12" height="3" rx="1" fill="#ffd06a" stroke="none"/><path d="M22 55v6M19 61h6M20 61v7M22 61v8M24 61v7" stroke="#ffd06a"/></g></svg>
-          <svg viewBox="0 0 44 76" width="34" height="60"><g stroke="#ffd06a" stroke-width="1.4" fill="none"><path d="M22 2v6" stroke="#caa24a"/><rect x="16" y="7" width="12" height="3" rx="1" fill="#ffd06a" stroke="none"/><path d="M22 10c-11 3-14 12-14 22s3 19 14 22c11-3 14-12 14-22S33 13 22 10z" fill="#e82616" stroke="#ffd06a"/><path d="M22 10c-5 6-6 24 0 44M22 10c5 6 6 24 0 44" stroke="#ffb03a" opacity=".65"/><rect x="16" y="52" width="12" height="3" rx="1" fill="#ffd06a" stroke="none"/><path d="M22 55v6M19 61h6M20 61v7M22 61v8M24 61v7" stroke="#ffd06a"/></g></svg>
+          <svg viewBox="0 0 64 104" width="34" height="60"><use href="#lantern"/></svg>
+          <svg viewBox="0 0 64 104" width="34" height="60"><use href="#lantern"/></svg>
+          <svg viewBox="0 0 64 104" width="34" height="60"><use href="#lantern"/></svg>
+          <svg viewBox="0 0 64 104" width="34" height="60"><use href="#lantern"/></svg>
+          <svg viewBox="0 0 64 104" width="34" height="60"><use href="#lantern"/></svg>
         </div>
         <div class="eyebrow"><span class="live-dot"></span> PORTAL ONLINE · 2026</div>
         <h1 class="title" id="heroTitle">欢迎来到<br /><span class="grad">我的网站</span></h1>
@@ -3487,8 +3511,8 @@
           <div class="frog-festive-deco" aria-hidden="true">
             <div class="f couples f-left">春回大地千山秀</div>
             <div class="f couples f-right">福降人间万年丰</div>
-            <svg class="f-lantern l1" viewBox="0 0 44 76" width="30" height="52"><g stroke="#ffd06a" stroke-width="1.4" fill="none"><path d="M22 2v6" stroke="#caa24a"/><rect x="16" y="7" width="12" height="3" rx="1" fill="#ffd06a" stroke="none"/><path d="M22 10c-11 3-14 12-14 22s3 19 14 22c11-3 14-12 14-22S33 13 22 10z" fill="#e82616" stroke="#ffd06a"/><path d="M22 10c-5 6-6 24 0 44M22 10c5 6 6 24 0 44" stroke="#ffb03a" opacity=".65"/><rect x="16" y="52" width="12" height="3" rx="1" fill="#ffd06a" stroke="none"/><path d="M22 55v6M19 61h6M20 61v7M22 61v8M24 61v7" stroke="#ffd06a"/></g></svg>
-            <svg class="f-lantern l2" viewBox="0 0 44 76" width="30" height="52"><g stroke="#ffd06a" stroke-width="1.4" fill="none"><path d="M22 2v6" stroke="#caa24a"/><rect x="16" y="7" width="12" height="3" rx="1" fill="#ffd06a" stroke="none"/><path d="M22 10c-11 3-14 12-14 22s3 19 14 22c11-3 14-12 14-22S33 13 22 10z" fill="#e82616" stroke="#ffd06a"/><path d="M22 10c-5 6-6 24 0 44M22 10c5 6 6 24 0 44" stroke="#ffb03a" opacity=".65"/><rect x="16" y="52" width="12" height="3" rx="1" fill="#ffd06a" stroke="none"/><path d="M22 55v6M19 61h6M20 61v7M22 61v8M24 61v7" stroke="#ffd06a"/></g></svg>
+            <svg class="f-lantern l1" viewBox="0 0 64 104" width="30" height="52"><use href="#lantern"/></svg>
+            <svg class="f-lantern l2" viewBox="0 0 64 104" width="30" height="52"><use href="#lantern"/></svg>
           </div>
 
           <div class="frog-stage-foot">
