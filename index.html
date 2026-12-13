@@ -3048,6 +3048,7 @@
     font-size: 15px; color: var(--soc-dim); overflow: hidden;
   }
   .soc-ava img { width: 100%; height: 100%; object-fit: cover; }
+  .soc-ava .ava-fallback { line-height: 1; }
   .soc-ava-sys { font-size: 18px; background: rgba(245,183,74,0.14); }
   .soc-row-main { flex: 1; min-width: 0; }
   .soc-row-name {
@@ -3945,6 +3946,7 @@
 
       <div class="frog-auth-msg" id="pfMsg"></div>
       <button class="btn" id="pfSoc" type="button">💬 站内消息 / 好友 <span id="pfSocBadge" hidden></span></button>
+      <button class="btn ghost" id="pfFestiveBtn" type="button">🏮 春节风格预览：关</button>
       <button class="btn ghost" id="pfLogout" type="button">退出登录</button>
     </div>
   </div>
@@ -7817,6 +7819,7 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     accountName: function () { return currentName || ""; },
     accountId: function () { return currentUser ? currentUser.id : ""; },
     accountEmail: function () { return currentUser ? (currentUser.email || "") : ""; },
+    accountAvatar: function () { return currentAva || ""; },
     /* v27：取当前会话令牌，管理函数用它验证"你到底是谁"（防伪造 uid） */
     accessToken: function () {
       if (!client || !client.auth) return Promise.resolve("");
@@ -8855,9 +8858,11 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     } catch (e) {}
   }
   function avaHTML(name, ava, size) {
-    var initial = (name || '?').slice(0, 1).toUpperCase();
-    if (ava) return '<img src="' + esc(ava) + '" alt="" onerror="this.style.display=\'none\'"/>';
-    return esc(initial);
+    var initial = esc((name || '?').slice(0, 1).toUpperCase());
+    /* v46：图片挂了要回退到首字，不能只 display:none 留个空圈 */
+    if (ava) return '<img src="' + esc(ava) + '" alt="' + initial + '" onerror="this.style.display=\'none\';var s=this.parentNode.querySelector(\'.ava-fallback\');if(s)s.style.display=\'block\'"/>' +
+      '<span class="ava-fallback" style="display:none">' + initial + '</span>';
+    return initial;
   }
 
   /* ========== 状态 ========== */
@@ -8932,11 +8937,21 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     if (state.kicked) return;
     state.kicked = true;
     var email = (window.__supabase && window.__supabase.accountEmail) ? window.__supabase.accountEmail() : '';
-    var ava = '';
-    try { ava = (c.auth && c.auth.getUser) ? '' : ''; } catch (e) {}
-    c.from('site_users').upsert({
-      uid: m.uid, name: m.name, email: email, avatar: '', last_seen: new Date().toISOString()
-    }, { onConflict: 'uid' }).then(function () {}).catch(function () { state.kicked = false; });
+    /* v46：头像不能写死空串——否则每次登录都把用户真实头像抹掉，管理后台只剩空圈。
+       先查现有 avatar，有就保留；首次没有才留空。 */
+    function doUpsert(ava) {
+      c.from('site_users').upsert({
+        uid: m.uid, name: m.name, email: email, avatar: ava || '', last_seen: new Date().toISOString()
+      }, { onConflict: 'uid' }).then(function () {}).catch(function () { state.kicked = false; });
+    }
+    c.from('site_users').select('avatar').eq('uid', m.uid).maybeSingle().then(function (res) {
+      var old = (res && res.data && res.data.avatar) || '';
+      if (old) { doUpsert(old); return; }
+      /* 用户库没有，退回 auth metadata 里的头像 */
+      var authAva = '';
+      try { authAva = (window.__supabase && window.__supabase.accountAvatar) ? window.__supabase.accountAvatar() : ''; } catch (e) {}
+      doUpsert(authAva || '');
+    }).catch(function () { doUpsert(''); });
   }
 
   /* ========== v40 系统通知（管理消息）：拉我收到的（广播 + 定向） ========== */
@@ -9754,17 +9769,49 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     });
     return hit;
   }
+  var PREF = 'nk-festive-preview'; /* 手动预览：'on'/'off'/null(跟随日期) */
+  function pref() { try { return localStorage.getItem(PREF); } catch (e) { return null; } }
+  function setPref(v) {
+    try { if (v == null) localStorage.removeItem(PREF); else localStorage.setItem(PREF, v); } catch (e) {}
+    apply(); updateBtn();
+  }
+  function isOn() {
+    var p = pref();
+    if (p === 'on') return true;
+    if (p === 'off') return false;
+    return inFestive(new Date());
+  }
   function apply() {
     try {
       var html = document.documentElement;
-      if (inFestive(new Date())) html.classList.add('festive');
+      if (isOn()) html.classList.add('festive');
       else html.classList.remove('festive');
     } catch (e) {}
+    updateBtn();
+  }
+  function updateBtn() {
+    var b = document.getElementById('pfFestiveBtn'); if (!b) return;
+    var p = pref();
+    b.textContent = p === 'on' ? '🏮 春节风格预览：开（点关）'
+      : (p === 'off' ? '🏮 春节风格预览：关（点跟随日期自动）'
+      : '🏮 春节风格预览：自动（点开预览）');
+  }
+  function bindBtn() {
+    var b = document.getElementById('pfFestiveBtn'); if (!b) return;
+    b.addEventListener('click', function () {
+      var p = pref();
+      if (p === 'on') setPref('off');
+      else if (p === 'off') setPref(null);
+      else setPref('on');
+    });
+    updateBtn();
   }
   apply();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindBtn);
+  else bindBtn();
   /* 跨零点时自动刷新（极少数情况） */
   setInterval(apply, 60 * 60 * 1000);
-  window.__festive = { inFestive: inFestive, apply: apply };
+  window.__festive = { inFestive: inFestive, apply: apply, preview: setPref };
 })();
 </script>
 
