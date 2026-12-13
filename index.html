@@ -2047,20 +2047,29 @@
       radial-gradient(800px 600px at 95% 0%, rgba(255, 190, 80, 0.12), transparent 55%),
       var(--bg);
   }
-  /* 顶部灯笼串：纯 CSS，不依赖图片/字体 */
+  /* 顶部灯笼串：纯 CSS，不依赖图片/字体。灯身 + 金边 + 竖向灯骨 + 流苏 */
   html.festive body::after {
     content: "";
-    position: fixed; top: 0; left: 0; right: 0; height: 34px;
+    position: fixed; top: 0; left: 0; right: 0; height: 60px;
     pointer-events: none; z-index: 5;
     background-image:
-      radial-gradient(ellipse 16px 21px at 8% 22px, #e92818 60%, transparent 62%),
-      radial-gradient(ellipse 16px 21px at 28% 22px, #e92818 60%, transparent 62%),
-      radial-gradient(ellipse 16px 21px at 48% 22px, #e92818 60%, transparent 62%),
-      radial-gradient(ellipse 16px 21px at 68% 22px, #e92818 60%, transparent 62%),
-      radial-gradient(ellipse 16px 21px at 88% 22px, #e92818 60%, transparent 62%);
+      /* 流苏（底部红线） */
+      linear-gradient(#ffcf6a, #ffcf6a), linear-gradient(#ffcf6a, #ffcf6a), linear-gradient(#ffcf6a, #ffcf6a), linear-gradient(#ffcf6a, #ffcf6a), linear-gradient(#ffcf6a, #ffcf6a),
+      /* 灯身（红渐变 + 金边） */
+      radial-gradient(ellipse 15px 19px at 8% 26px, #ff5a2a 0%, #d81b0c 72%, #ffd06a 100%),
+      radial-gradient(ellipse 15px 19px at 28% 26px, #ff5a2a 0%, #d81b0c 72%, #ffd06a 100%),
+      radial-gradient(ellipse 15px 19px at 48% 26px, #ff5a2a 0%, #d81b0c 72%, #ffd06a 100%),
+      radial-gradient(ellipse 15px 19px at 68% 26px, #ff5a2a 0%, #d81b0c 72%, #ffd06a 100%),
+      radial-gradient(ellipse 15px 19px at 88% 26px, #ff5a2a 0%, #d81b0c 72%, #ffd06a 100%);
     background-repeat: no-repeat;
-    filter: drop-shadow(0 0 6px rgba(255, 80, 40, 0.5));
-    opacity: .8;
+    background-size:
+      2px 9px, 2px 9px, 2px 9px, 2px 9px, 2px 9px,
+      30px 38px, 30px 38px, 30px 38px, 30px 38px, 30px 38px;
+    background-position:
+      8% 44px, 28% 44px, 48% 44px, 68% 44px, 88% 44px,
+      8% 22px, 28% 22px, 48% 22px, 68% 22px, 88% 22px;
+    filter: drop-shadow(0 0 5px rgba(255, 90, 40, 0.55));
+    opacity: .85;
   }
   html.festive .brand, html.festive h1, html.festive .hero-title {
     text-shadow: 0 0 18px rgba(255, 120, 60, 0.35);
