@@ -818,6 +818,13 @@
     cursor: crosshair;
     touch-action: none;
   }
+  /* v47 春节：万家灯火城市剪影（仅 festive 显示，pointer-events:none 不挡烟花点击） */
+  .festive-cityscape {
+    position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 42%;
+    z-index: 1; pointer-events: none; display: none;
+    filter: drop-shadow(0 0 12px rgba(255, 160, 60, 0.35));
+  }
+  html.festive .festive-cityscape { display: block; }
   .stage-hud {
     position: absolute;
     top: 18px; left: 18px;
@@ -1463,6 +1470,13 @@
     max-width: 1240px;
   }
 
+  /* v47 春节：蛤蟆财神帽（默认隐藏） */
+  .frog-toad .frog-festive { display: none; }
+  html.festive .frog-toad .frog-festive { display: inline; }
+  html.festive .frog-stage::after {
+    content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    background: radial-gradient(circle at 50% 20%, rgba(255,120,50,0.14), transparent 60%);
+  }
   .frog-stage {
     position: relative;
     overflow: hidden;
@@ -3329,6 +3343,36 @@
     <section id="game" class="page">
       <div class="stage">
         <canvas id="fw"></canvas>
+        <!-- 春节：万家灯火（城市剪影 + 暖黄窗光），仅 festive 时显示，不挡点击 -->
+        <svg class=" festive-cityscape" id="fwCity" viewBox="0 0 1200 180" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="cityGlow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b0a12" stop-opacity="0"/><stop offset="1" stop-color="#1a0608"/></linearGradient>
+            <radialGradient id="winGlow"><stop offset="0" stop-color="#ffe6a0"/><stop offset="1" stop-color="#ff9d2e" stop-opacity="0"/></radialGradient>
+          </defs>
+          <g fill="url(#cityGlow)">
+            <rect x="0" y="120" width="1200" height="60"/>
+            <rect x="30" y="70" width="90" height="110"/><rect x="140" y="95" width="70" height="85"/>
+            <rect x="225" y="55" width="100" height="125"/><rect x="345" y="100" width="80" height="80"/>
+            <rect x="440" y="40" width="110" height="140"/><rect x="565" y="85" width="75" height="95"/>
+            <rect x="655" y="65" width="95" height="115"/><rect x="765" y="105" width="85" height="75"/>
+            <rect x="865" y="50" width="105" height="130"/><rect x="985" y="90" width="80" height="90"/>
+            <rect x="1080" y="75" width="100" height="105"/>
+          </g>
+          <g fill="#ffcf6a" opacity=".9">
+            <rect x="45" y="85" width="8" height="11"/><rect x="65" y="85" width="8" height="11"/><rect x="85" y="105" width="8" height="11"/>
+            <rect x="155" y="110" width="8" height="11"/><rect x="180" y="110" width="8" height="11"/>
+            <rect x="245" y="70" width="8" height="11"/><rect x="270" y="70" width="8" height="11"/><rect x="295" y="95" width="8" height="11"/><rect x="245" y="120" width="8" height="11"/>
+            <rect x="360" y="115" width="8" height="11"/><rect x="390" y="115" width="8" height="11"/>
+            <rect x="460" y="55" width="8" height="11"/><rect x="485" y="55" width="8" height="11"/><rect x="510" y="55" width="8" height="11"/><rect x="460" y="85" width="8" height="11"/><rect x="510" y="85" width="8" height="11"/>
+            <rect x="580" y="100" width="8" height="11"/><rect x="610" y="100" width="8" height="11"/>
+            <rect x="675" y="80" width="8" height="11"/><rect x="705" y="80" width="8" height="11"/><rect x="675" y="110" width="8" height="11"/>
+            <rect x="785" y="120" width="8" height="11"/><rect x="815" y="120" width="8" height="11"/>
+            <rect x="885" y="65" width="8" height="11"/><rect x="915" y="65" width="8" height="11"/><rect x="945" y="65" width="8" height="11"/><rect x="885" y="100" width="8" height="11"/><rect x="945" y="100" width="8" height="11"/>
+            <rect x="1000" y="105" width="8" height="11"/><rect x="1030" y="105" width="8" height="11"/>
+            <rect x="1095" y="90" width="8" height="11"/><rect x="1125" y="90" width="8" height="11"/><rect x="1155" y="90" width="8" height="11"/>
+          </g>
+          <text x="600" y="165" text-anchor="middle" fill="#ffd06a" font-size="16" letter-spacing="8" opacity=".85">万 家 灯 火</text>
+        </svg>
         <div class="stage-hud">
           <button class="btn" id="fwAuto">自动烟花：开</button>
           <button class="btn" id="fwClear">清屏</button>
@@ -3392,6 +3436,13 @@
               <circle cx="220" cy="74" r="29" fill="#ecfeff" />
               <circle class="frog-pupil" cx="220" cy="77" r="14" fill="#0b1220" />
               <circle cx="229" cy="67" r="5.5" fill="#ffffff" opacity="0.9" />
+            </g>
+            <!-- v47 春节：蛤蟆的财神帽（仅 festive 显示） -->
+            <g class="frog-festive" aria-hidden="true">
+              <path d="M96 52 Q160 6 224 52 L224 60 Q160 22 96 60 Z" fill="#d81b0c" stroke="#ffd06a" stroke-width="2.5"/>
+              <path d="M150 20 Q160 -2 170 20 L170 34 Q160 24 150 34 Z" fill="#ffcf6a"/>
+              <circle cx="160" cy="44" r="13" fill="#ffcf6a" stroke="#d81b0c" stroke-width="2"/>
+              <text x="160" y="49" text-anchor="middle" font-size="14" font-weight="700" fill="#d81b0c">春</text>
             </g>
           </svg>
 
