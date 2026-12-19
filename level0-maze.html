@@ -119,6 +119,10 @@
   <div id="load">正在构建 Level 0 ……</div>
 </div>
 <script src="./maze-data.js"></script>
+<script>
+window.addEventListener('error',function(e){var l=document.getElementById('load');if(l){l.textContent='载入出错: '+(e.message||'unknown');l.style.color='#ff7a6a';}});
+window.addEventListener('unhandledrejection',function(e){var l=document.getElementById('load');if(l){l.textContent='载入出错: '+(e.reason&&e.reason.message||e.reason||'reject');l.style.color='#ff7a6a';}});
+</script>
 <script type="module">
 import * as THREE from './vendor/three/three.module.js';
 
