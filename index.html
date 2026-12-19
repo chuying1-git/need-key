@@ -2019,6 +2019,10 @@
   .adv-grp-kind { font-size: 10px; padding: 1px 7px; border-radius: 999px; background: rgba(45,129,255,0.16); color: #7fb0ff; white-space: nowrap; }
   .adv-grp-kind.manual { background: rgba(52,211,153,0.15); color: #34d399; }
   .adv-grp-kind.none { background: rgba(255,255,255,0.06); color: var(--dim); }
+  /* v52：设备封禁标记 + 按钮 */
+  .devban-flag { font-size: 10px; padding: 1px 7px; border-radius: 999px; white-space: nowrap; }
+  .devban-flag.on { background: rgba(244,63,94,0.16); color: #fb7185; border: 1px solid rgba(244,63,94,0.3); }
+  .adv-grp-head .pf-mini { margin-left: auto; font-size: 11px; padding: 3px 9px; line-height: 1.4; }
   .adv-note-in { width: 100%; min-width: 108px; background: rgba(255,255,255,0.04); border: 1px solid transparent; border-radius: 7px; color: var(--txt); font-size: 11.5px; padding: 5px 8px; font-family: inherit; }
   .adv-note-in::placeholder { color: var(--dim-2); }
   .adv-note-in:hover { border-color: var(--line); }
@@ -3781,7 +3785,7 @@
               <button class="btn ghost pf-mini" id="adminCatClearAll" type="button">清空本机数据</button>
             </div>
             <div class="adv-cats" id="adminCatList"></div>
-            <p class="adv-pv" style="margin-top:10px;">点分类名可重命名，点 × 删除（里面账号退回自动归组）。账号行的「归类」下拉框可直接选分类。<br />「同一设备」分组来自前台上报的设备号；要启用它，需先在 Supabase 建好 device_users 表（SQL 见交付说明）。</p>
+            <p class="adv-pv" style="margin-top:10px;">点分类名可重命名，点 × 删除（里面账号退回自动归组）。账号行的「归类」下拉框可直接选分类。<br />「同一设备」分组来自前台上报的设备号；要启用它，需先在 Supabase 建好 device_users 表（SQL 见交付说明）。<br /><b>封此设备</b>：封掉这台设备上的全部访问（含未登录、换账号），需再跑「设备封禁-建表.sql」并部署 v52 admin 函数才生效。</p>
           </div>
           <div class="admin-sec" id="adminRoleSec" hidden>
             <div class="admin-sech">任命管理员（填昵称 / 邮箱 / ID，对方下次刷新即可进后台）</div>
@@ -8192,6 +8196,62 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     /* 自动解除后弹出登录框，方便重新登录 */
     try { openModal("login"); msg("封禁已解除，请重新登录", "ok"); } catch (e) {}
   }
+
+  /* ===== v52：设备封禁（真拦截） =====
+     设备号 = 本机 nk-device-id（devId），不依赖是否登录。
+     查 public.banned_devices：命中且未过期 → 弹 403；解封/到期 → 自动解除。
+     表不存在（还没跑 SQL）时静默跳过，不影响站点。 */
+  var deviceBanned = false;
+  function showDeviceBan(reason) {
+    if (deviceBanned) return;
+    deviceBanned = true;
+    var el = document.getElementById("banScreen");
+    var rs = document.getElementById("banReason");
+    if (rs) rs.textContent = "此设备已被站长封禁：" + String(reason || "违反社区规则");
+    if (el) el.hidden = false;
+  }
+  function unlockDeviceBan() {
+    if (!deviceBanned) return;
+    deviceBanned = false;
+    /* 仅当没有账号封禁锁时才隐藏 403（避免和账号封禁互相顶掉） */
+    if (!bannedLock) {
+      var el = document.getElementById("banScreen"); if (el) el.hidden = true;
+    }
+  }
+  function checkDeviceBan() {
+    if (!client || deviceBanned) return;   /* 已封的设备无需反复查（等解封由后台触发或刷新页面） */
+    if (!devId) return;
+    client.from("banned_devices").select("reason,expires_at").eq("device", devId).maybeSingle()
+      .then(function (res) {
+        var d = res && res.data;
+        if (!d) return;                                  /* 没被封 */
+        var exp = d.expires_at ? Date.parse(d.expires_at) : 0;
+        if (exp && exp <= Date.now()) return;            /* 已过期，等于没封 */
+        showDeviceBan(d.reason);
+      }).catch(function () {});                          /* 表没建 → 静默 */
+  }
+  /* 启动即查 + 3 秒轮询（和账号封禁同频）；Realtime 订阅兜底秒级解封 */
+  checkDeviceBan();
+  setInterval(checkDeviceBan, 3000);
+  window.__checkDeviceBan = checkDeviceBan;
+  try {
+    if (client && client.realtime) {
+      client.realtime.channel("devban-watch")
+        .on("postgres_changes", { event: "*", schema: "public", table: "banned_devices" }, function () {
+          /* 解封事件：需重新查一次自己在不在名单里。deviceBanned 时也要允许查 → 用直接查询 */
+          if (!client || !devId) return;
+          client.from("banned_devices").select("reason,expires_at").eq("device", devId).maybeSingle()
+            .then(function (res) {
+              var d = res && res.data;
+              var exp = d && d.expires_at ? Date.parse(d.expires_at) : 0;
+              if (!d || (exp && exp <= Date.now())) unlockDeviceBan();
+              else showDeviceBan(d.reason);
+            }).catch(function () {});
+        })
+        .subscribe();
+    }
+  } catch (e) {}
+
   /* v40：封号即时——3 秒轮询（原来 30 秒太久）+ Realtime 订阅兜底（wss 通就秒级） */
   setInterval(checkBan, 3000);
   window.__checkBan = checkBan;
@@ -8259,6 +8319,7 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
   var groupOn = lsGet(LS_GRP, true);    /* 是否按目录归组 */
   var devMap = lsGet(LS_DEV, {});       /* uid -> {device,label} 同设备归组依据 */
   var devErr = "";                      /* 设备表读不到时的提示 */
+  var bannedDevs = {};                  /* device -> {reason,expires_at,name,label} 被封设备（服务端下发，不存本机） */
 
   function catName(id) {
     for (var i = 0; i < cats.length; i++) { if (cats[i].id === id) return cats[i].name; }
@@ -8612,6 +8673,14 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
         return;
       }
       users = res.users || [];
+      /* v52：被封设备列表（服务端下发，不存本机） */
+      bannedDevs = {};
+      (res.banned_devices || []).forEach(function (d) {
+        if (!d || !d.device) return;
+        var exp = d.expires_at ? Date.parse(d.expires_at) : 0;
+        if (exp && exp <= Date.now()) return;   /* 过期的不算封禁 */
+        bannedDevs[d.device] = d;
+      });
       /* 服务端复核角色：若它说你不是 owner/staff，立刻降级 */
       if (res.role && res.role !== myRole) { myRole = res.role; roleUid = curUid(); cacheRole(res.role); gate(); if (!myRole) return; }
       if (!res.role) { exit(); return; }   /* 服务端说无权限：当场收回 */
@@ -8874,12 +8943,33 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
       cntG.className = "adv-grp-n";
       cntG.textContent = g.items.length + " 个账号";
       head.appendChild(ar); head.appendChild(nmG); head.appendChild(kd); head.appendChild(cntG);
+      var devKey = "";
       if (g.t.sub) {
+        devKey = g.t.sub;
         var sd = document.createElement("span");
         sd.className = "adv-grp-n";
         sd.textContent = "· 设备 " + String(g.t.sub).slice(0, 12);
         sd.title = g.t.sub;
         head.appendChild(sd);
+      }
+      /* v52：同一设备分组加「封此设备 / 解封」按钮（只有设备分组有，普通分类没有） */
+      if (g.t.kind === "auto" && devKey) {
+        var bd = bannedDevs[devKey];
+        var flag = document.createElement("span");
+        flag.className = "devban-flag" + (bd ? " on" : "");
+        flag.textContent = bd ? "已封设备" : "";
+        head.appendChild(flag);
+        var bb = document.createElement("button");
+        bb.type = "button";
+        bb.className = "btn pf-mini " + (bd ? "" : "danger");
+        bb.textContent = bd ? "解封设备" : "封此设备";
+        bb.title = bd ? ("解除设备封禁：" + (bd.reason || "未填原因")) : "封禁这台设备上的所有访问（含未登录）";
+        bb.addEventListener("click", function (ev) {
+          ev.stopPropagation();          /* 别触发分组折叠 */
+          if (bd) unbanDevice(devKey);
+          else banDevice(devKey, g.t.title, g.items);
+        });
+        head.appendChild(bb);
       }
       head.addEventListener("click", function () {
         collapsed[k] = !collapsed[k];
@@ -9045,6 +9135,51 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
       u.banned = toBan;
       u.ban_reason = toBan ? reason : "";
       u.ban_expires = (toBan && isTemp) ? new Date(Date.now() + hours * 3600000).toISOString() : "";
+      render();
+    });
+  }
+
+  /* ===== v52：封禁 / 解封设备 =====
+     设备号不对应 auth 账号，封禁后这台设备上任何账号（含未登录）都会被 403。 */
+  function banDevice(device, label, items) {
+    if (!myRole) return;
+    var accts = (items || []).map(function (u) { return u.name || u.email || ""; }).filter(Boolean).slice(0, 3).join("、");
+    var reason = window.prompt(
+      "封禁设备「" + (label || device.slice(0, 12)) + "」\n" +
+      (accts ? "关联账号：" + accts + "\n" : "") +
+      "封禁原因（显示给对方）：\n（留空 = 永久；如需定期请先封永久再到后台改）",
+      "违反社区规则"
+    );
+    if (reason === null) return;
+    var body = authFields();
+    body.action = "ban_device";
+    body.device = device;
+    body.reason = reason;
+    body.name = accts;
+    body.label = label || "";
+    call(body).then(function (res) {
+      if (!res.ok) {
+        if (res.reason === "bad_pw" || res.reason === "bad_token") { exit(); return; }
+        window.alert("封禁设备失败：" + (res.reason || "未知错误") + "\n（确认已部署 v52 admin 函数并跑过设备封禁建表 SQL）");
+        return;
+      }
+      bannedDevs[device] = { reason: reason, expires_at: res.row ? res.row.expires_at : null, name: accts, label: label };
+      render();
+    });
+  }
+  function unbanDevice(device) {
+    if (!myRole) return;
+    if (!window.confirm("确认解封设备「" + String(device).slice(0, 12) + "」？\n该设备上的访问将立即恢复。")) return;
+    var body = authFields();
+    body.action = "unban_device";
+    body.device = device;
+    call(body).then(function (res) {
+      if (!res.ok) {
+        if (res.reason === "bad_pw" || res.reason === "bad_token") { exit(); return; }
+        window.alert("解封失败：" + (res.reason || "未知错误"));
+        return;
+      }
+      delete bannedDevs[device];
       render();
     });
   }
