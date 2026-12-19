@@ -825,6 +825,17 @@
     filter: drop-shadow(0 0 14px rgba(255, 150, 60, 0.28));
   }
   html.festive .festive-cityscape { display: block; }
+  /* v51：万家灯火——窗光呼吸/闪烁（纯 CSS，不额外占用 JS 帧） */
+  #fwCity .lw { animation: winBreathA var(--d, 6s) ease-in-out var(--dl, 0s) infinite alternate; }
+  #fwCity .lw.b { animation-name: winBreathB; }
+  #fwCity .lw.c { animation-name: winBreathC; }
+  #fwCity .beacon-core { animation: beaconBlink 1.6s steps(1, end) infinite; }
+  #fwCity .beacon-core.d2 { animation-delay: .8s; }
+  @keyframes winBreathA { from { opacity: var(--o, .85); } to { opacity: calc(var(--o, .85) * .55); } }
+  @keyframes winBreathB { 0%, 100% { opacity: var(--o, .85); } 45% { opacity: calc(var(--o, .85) * .3); } }
+  @keyframes winBreathC { 0%, 70% { opacity: calc(var(--o, .85) * .35); } 85%, 100% { opacity: var(--o, .85); } }
+  @keyframes beaconBlink { 0%, 46% { opacity: 1; } 50%, 100% { opacity: .18; } }
+  @media (prefers-reduced-motion: reduce) { #fwCity .lw, #fwCity .beacon-core { animation: none; } }
   /* 烟花种类选择栏（模拟器式） */
   .fw-typebar {
     position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
@@ -10149,6 +10160,109 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
   /* 跨零点时自动刷新（极少数情况） */
   setInterval(apply, 60 * 60 * 1000);
   window.__festive = { inFestive: inFestive, apply: apply, preview: setPref };
+})();
+</script>
+
+<script>
+/* ========== v50 春节：北京市中心天际线（多层高楼 + 万家灯火，程序化生成） ==========
+   只替换 #fwCity 的内容；静态 SVG 保留作兜底。pointer-events:none 不挡烟花点击。 */
+(function () {
+  var svg = document.getElementById('fwCity');
+  if (!svg) return;
+  var W = 1200, H = 200;
+  var seed = 20260217;
+  function rnd() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+  function ri(a, b) { return a + Math.floor(rnd() * (b - a + 1)); }
+
+  var out = [];
+  out.push('<defs>' +
+    '<linearGradient id="citySky" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0" stop-color="#ff7a2e" stop-opacity="0"/>' +
+      '<stop offset="0.55" stop-color="#ff6a24" stop-opacity="0.05"/>' +
+      '<stop offset="1" stop-color="#ff4d16" stop-opacity="0.22"/>' +
+    '</linearGradient>' +
+    '<linearGradient id="fogA" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0" stop-color="#2a2033" stop-opacity="0"/>' +
+      '<stop offset="1" stop-color="#3a2430" stop-opacity="0.58"/>' +
+    '</linearGradient>' +
+    '<linearGradient id="fogB" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0" stop-color="#1a1626" stop-opacity="0"/>' +
+      '<stop offset="1" stop-color="#241726" stop-opacity="0.42"/>' +
+    '</linearGradient>' +
+    '<radialGradient id="beacon"><stop offset="0" stop-color="#ff5a4a" stop-opacity="0.95"/><stop offset="1" stop-color="#ff5a4a" stop-opacity="0"/></radialGradient>' +
+    '<linearGradient id="cityGlow" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0" stop-color="#ff8a3c" stop-opacity="0"/>' +
+      '<stop offset="0.62" stop-color="#ff7a2e" stop-opacity="0.05"/>' +
+      '<stop offset="1" stop-color="#ff9d3c" stop-opacity="0.16"/>' +
+    '</linearGradient>' +
+    '<pattern id="winDarkFar" width="5" height="7" patternUnits="userSpaceOnUse"><rect x="1" y="2" width="2.6" height="3.2" fill="#26324a" opacity="0.55"/></pattern>' +
+    '<pattern id="winDarkMid" width="6" height="8" patternUnits="userSpaceOnUse"><rect x="1" y="2" width="3" height="4" fill="#1d2a40" opacity="0.82"/></pattern>' +
+    '<pattern id="winDarkNear" width="6" height="8" patternUnits="userSpaceOnUse"><rect x="1" y="2" width="3.2" height="4.2" fill="#0f1826"/></pattern>' +
+    '</defs>');
+  out.push('<rect x="0" y="0" width="' + W + '" height="' + H + '" fill="url(#citySky)"/>');
+
+  // 暗窗格用 pattern 铺满（体现"很多楼层"），亮灯窗单独稀疏点上去（万家灯火）
+  function windows(bx, by, bw, bh, cellW, cellH, patternId, litRate) {
+    var g = ['<rect x="' + (bx + 1) + '" y="' + (by + 5) + '" width="' + (bw - 2) + '" height="' + (bh - 7) + '" fill="url(#' + patternId + ')"/>'];
+    var c0 = Math.ceil((bx + 2) / cellW), c1 = Math.floor((bx + bw - 4) / cellW);
+    var r0 = Math.ceil((by + 6) / cellH), r1 = Math.floor((by + bh - 3) / cellH);
+    for (var r = r0; r <= r1; r++) {
+      for (var c = c0; c <= c1; c++) {
+        if (rnd() < litRate) {
+          var col = rnd() < 0.72 ? '#ffd27a' : '#bcdcff';
+          var op = (0.55 + rnd() * 0.45).toFixed(2);
+          // 约 1/3 窗常亮，其余分三组不同节奏呼吸/闪烁，模拟万家灯火
+          var f = rnd();
+          var cls = f < 0.34 ? '' : (f < 0.56 ? ' lw' : (f < 0.78 ? ' lw b' : ' lw c'));
+          var dur = (4 + rnd() * 5).toFixed(1);
+          var dl = (-rnd() * 8).toFixed(1);
+          var attr = cls ? (' class="' + cls.trim() + '" style="--o:' + op + ';--d:' + dur + 's;--dl:' + dl + 's"') : (' opacity="' + op + '"');
+          g.push('<rect x="' + (c * cellW + 1) + '" y="' + (r * cellH + 2) + '" width="' + (cellW - 3) + '" height="' + (cellH - 4) + '" fill="' + col + '"' + attr + '/>');
+        }
+      }
+    }
+    return g.join('');
+  }
+
+  function layer(cfg) {
+    var g = [], x = -10;
+    while (x < W + 10) {
+      var w = ri(cfg.wmin, cfg.wmax), h = ri(cfg.hmin, cfg.hmax), y = H - h;
+      g.push('<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + cfg.color + '"/>');
+      if (cfg.roof) g.push('<rect x="' + (x + 1) + '" y="' + (y - 1.6) + '" width="' + (w - 2) + '" height="1.6" fill="' + cfg.roof + '"/>');
+      if (cfg.win) g.push(windows(x, y, w, h, cfg.cw, cfg.ch, cfg.pattern, cfg.lit));
+      x += w + ri(cfg.gmin, cfg.gmax);
+    }
+    return g.join('');
+  }
+
+  // 远景：密集矮楼剪影，几乎无灯，随后雾化 → 拉出纵深
+  out.push(layer({ wmin: 14, wmax: 34, hmin: 26, hmax: 95, gmin: 0, gmax: 5, color: '#1b2437', roof: null, win: true, cw: 5, ch: 7, pattern: 'winDarkFar', lit: 0.05 }));
+  out.push('<rect x="0" y="70" width="' + W + '" height="130" fill="url(#fogA)"/>');
+  // 中景
+  out.push(layer({ wmin: 20, wmax: 48, hmin: 45, hmax: 135, gmin: 1, gmax: 6, color: '#121a2b', roof: '#2a3348', win: true, cw: 6, ch: 8, pattern: 'winDarkMid', lit: 0.13 }));
+  out.push('<rect x="0" y="95" width="' + W + '" height="105" fill="url(#fogB)"/>');
+  // 近景：高楼，灯火最密
+  out.push(layer({ wmin: 26, wmax: 60, hmin: 70, hmax: 165, gmin: 2, gmax: 10, color: '#0a0f1a', roof: '#1e2740', win: true, cw: 6, ch: 8, pattern: 'winDarkNear', lit: 0.24 }));
+  // 底部城市光污染辉光：把楼群脚下的天空染暖，增强夜景真实感
+  out.push('<rect x="0" y="120" width="' + W + '" height="80" fill="url(#cityGlow)" style="mix-blend-mode:screen"/>');
+
+  // 地标塔楼（中国尊意象：中部内收 + 平顶 crown），压在近景之上
+  var lx = 505, lh = 188, ly = H - lh;
+  out.push('<path d="M' + lx + ' 200 L' + (lx + 9) + ' ' + (ly + 24) + ' L' + (lx + 22) + ' ' + ly + ' L' + (lx + 42) + ' ' + ly + ' L' + (lx + 55) + ' ' + (ly + 24) + ' L' + (lx + 64) + ' 200 Z" fill="#080c16"/>');
+  out.push(windows(lx + 9, ly + 22, 46, lh - 22, 6, 8, 'winDarkNear', 0.3));
+  // 楼顶航空警示红灯
+  [lx + 22, lx + 42].forEach(function (bx, i) {
+    out.push('<circle cx="' + bx + '" cy="' + (ly - 2) + '" r="6" fill="url(#beacon)"/>');
+    out.push('<circle class="beacon-core' + (i ? ' d2' : '') + '" cx="' + bx + '" cy="' + (ly - 2) + '" r="1.6" fill="#ff6a5a"/>');
+  });
+  for (var i = 0; i < 6; i++) {
+    var bx = ri(60, 1140), by = ri(28, 92);
+    out.push('<circle cx="' + bx + '" cy="' + by + '" r="5" fill="url(#beacon)"/>');
+    out.push('<circle class="beacon-core' + (i % 2 ? ' d2' : '') + '" cx="' + bx + '" cy="' + by + '" r="1.2" fill="#ff6a5a"/>');
+  }
+
+  svg.innerHTML = out.join('');
 })();
 </script>
 
