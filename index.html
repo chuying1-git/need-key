@@ -3954,7 +3954,8 @@
             title="后室探险模拟器"
             allow="fullscreen; clipboard-write"
             referrerpolicy="no-referrer"
-            loading="eager">
+            loading="eager"
+            onload="window.__advLoaded=true; if(window.__advOnLoad)window.__advOnLoad();">
           </iframe>
           <div class="adv-fallback" id="advFallback" hidden>
             <p>模拟器没能正常载入。</p>
@@ -4377,13 +4378,18 @@
     const fallback = document.getElementById("advFallback");
     if (!frame || !fallback) return;
 
-    let loaded = false;
-    // 外链能触发 load 就说明对方站点响应了（跨域时这是唯一可用的信号）
-    frame.addEventListener("load", () => {
+    // 外链能触发 load 就说明对方站点响应了（跨域时这是唯一可用的信号）。
+    // 关键修复：iframe 在页面隐藏时就已加载，等用户点进本页时 load 事件早就过了，
+    // 所以改用内联 onload 写的全局标记，而不是在这里才绑定监听。
+    let loaded = !!window.__advLoaded;
+    function onFrameLoad() {
       loaded = true;
       fallback.hidden = true;
       frame.style.visibility = "";
-    });
+    }
+    if (loaded) onFrameLoad();          /* 已经加载完 → 立即显示，不用等 */
+    frame.addEventListener("load", onFrameLoad);
+    window.__advOnLoad = onFrameLoad;   /* 内联 onload 兜底（针对隐藏期加载） */
 
     let tries = 0;
     const MAX_TRIES = 40;   // 40 × 500ms = 20s
