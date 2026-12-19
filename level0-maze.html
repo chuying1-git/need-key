@@ -104,8 +104,8 @@
     <div class="card">
       <h1>阈 界</h1>
       <div class="sub">LEVEL 0 · THE LOBBY</div>
-      <p>潮湿的地毯、发霉的黄色墙纸、嗡嗡作响的荧光灯。<br>这里有 308 个房间，出口藏在迷宫深处。</p>
-      <p style="color:var(--amber)">有些走廊走很久也到不了头，<br>有些门，下一次经过时就不见了。</p>
+      <p>潮湿的地毯、发霉的黄色墙纸、嗡嗡作响的荧光灯。<br>这里有 308 个房间，随便走走看看。</p>
+      <p style="color:var(--amber)">红屋、马尼拉档案室、柱厅、拱门厅……<br>角落里藏着些不一样的地方。</p>
       <div class="keys">点击画面锁定鼠标 · WASD 移动 · 鼠标转向 · Shift 疾走</div>
       <div class="touchnote">左摇杆移动 · 右半屏拖动转视角</div>
       <button id="begin">进入迷宫</button><br>
@@ -154,9 +154,10 @@ function areaAt(x,y){
 }
 
 // 碰撞线段 (含门洞) — 2D, 与 GLB 场景一致 (Blender XY)
+// 数据字段: orient(H水平/V垂直), coord(固定坐标), lo/hi(范围), doors([[位置,宽],...])
 const segs=[];
 for(const w of walls){
-  const o=w.o,c=w.c,lo=w.l,hi=w.h,doors=(w.d||[]).slice().sort((p,q)=>p[0]-q[0]);
+  const o=w.orient,c=w.coord,lo=w.lo,hi=w.hi,doors=(w.doors||[]).slice().sort((p,q)=>p[0]-q[0]);
   let cur=lo;
   for(const [p,dw] of doors){
     const a=Math.max(lo,p-dw/2),b=Math.min(hi,p+dw/2);
@@ -213,6 +214,10 @@ gl.load('./model/level0_v8.glb',
       const mats=Array.isArray(o.material)?o.material:[o.material];
       // 隐藏 Blender 里所有共面天花板 (多个 Ceiling 重叠导致 z-fighting 横纹)
       if(mats.some(m=>m&&/Ceiling|Office Ceiling/i.test(m.name||''))){ o.visible=false; }
+      // 墙/门双面渲染, 避免从侧面看到灰色背面 (天花板已隐藏, 地板不设以免 z-fighting)
+      for(const m of mats){
+        if(m&&/Wall|Door|Carpet|Frame|Wood|Baseboard/i.test(m.name||'')) m.side=THREE.DoubleSide;
+      }
       const isFloor=/Floor|Carpet/i.test(mats.map(m=>m&&m.name||'').join(' '));
       for(const m of mats){
         if(!m) continue;
@@ -291,8 +296,8 @@ gl.load('./model/level0_v8.glb',
 );
 
 // ===== 玩家 =====
-const sr=rooms[1]||rooms[0];
-const P={x:(sr[0]+sr[2])/2,y:(sr[1]+sr[3])/2,a:0,pitch:0};
+const startPos=D.start||{x:(rooms[1]||rooms[0])[0],y:(rooms[1]||rooms[0])[1]};
+const P={x:startPos.x,y:startPos.y,a:0,pitch:0};
 let seen=new Uint8Array(rooms.length),steps=0,win=false;
 
 // glTF: blender(x,y,z)->three(x,z,-y). 相机放在玩家身高 1.62
@@ -359,7 +364,6 @@ function drawMap(){
   for(const s of segs){mctx.moveTo(MX(s[0]),MY(s[1]));mctx.lineTo(MX(s[2]),MY(s[3]));}
   mctx.stroke();
   mctx.fillStyle='rgba(230,210,150,.6)';for(const c of COLS)mctx.fillRect(MX(c[0])-1,MY(c[1])-1,2,2);
-  mctx.fillStyle='#9ad6a0';mctx.fillRect(MX(EXIT.x)-2,MY(EXIT.y)-2,4,4);
   mctx.save();mctx.translate(MX(P.x),MY(P.y));mctx.rotate(-P.a);
   mctx.fillStyle='#ff6b5a';mctx.beginPath();mctx.moveTo(5,0);mctx.lineTo(-3,3);mctx.lineTo(-3,-3);mctx.fill();mctx.restore();
 }
@@ -377,7 +381,7 @@ function updateHUD(ri){
 }
 function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.style.opacity=1;clearTimeout(toast._t);toast._t=setTimeout(()=>t.style.opacity=0,2400);}
 function triggerWin(){win=true;document.body.classList.add('won');if(document.pointerLockElement)document.exitPointerLock();document.getElementById('winstat').textContent='走过 '+steps+' 步 · 探索 '+Array.prototype.reduce.call(seen,(a,b)=>a+b,0)+' 个房间';}
-function reset(){P.x=(sr[0]+sr[2])/2;P.y=(sr[1]+sr[3])/2;P.a=0;P.pitch=0;seen=new Uint8Array(rooms.length);steps=0;win=false;document.body.classList.remove('won');document.body.classList.add('playing');}
+function reset(){P.x=startPos.x;P.y=startPos.y;P.a=0;P.pitch=0;seen=new Uint8Array(rooms.length);steps=0;win=false;document.body.classList.remove('won');document.body.classList.add('playing');}
 document.getElementById('begin').addEventListener('click',()=>{document.body.classList.add('playing');toast('你切入了 Level 0 ……');if(!isTouch&&canvas.requestPointerLock)canvas.requestPointerLock();});
 document.getElementById('again').addEventListener('click',reset);
 try{const qs=new URLSearchParams(location.search);
@@ -407,7 +411,6 @@ function loop(now){
       steps++;
     }
     const ri=roomAt(P.x,P.y);if(ri>=0)seen[ri]=1;
-    if(Math.hypot(P.x-EXIT.x,P.y-EXIT.y)<EXIT.r)triggerWin();
     updateHUD(ri);
   }
   syncCam();
