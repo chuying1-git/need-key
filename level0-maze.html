@@ -35,8 +35,12 @@
         padding-bottom:env(safe-area-inset-bottom)}
   #hint kbd{display:inline-block;padding:2px 7px;margin:0 2px;border:1px solid #4a4436;border-radius:4px;
     background:#1a1813;color:var(--amber);font-size:11px}
+  #hint .mtip{display:none}
+  body.touch #hint .dtip{display:none}
+  body.touch #hint .mtip{display:inline}
   #map{position:absolute;right:14px;bottom:46px;width:150px;height:120px;
     background:rgba(10,9,8,.72);border:1px solid #3a3528;border-radius:6px;opacity:.92}
+  body.touch #map{width:112px;height:90px;right:10px;bottom:calc(160px + env(safe-area-inset-bottom))}
   #toast{position:absolute;left:50%;top:20%;transform:translateX(-50%);
     padding:10px 18px;background:var(--panel);border:1px solid #4a4330;border-radius:8px;
     font-size:13px;letter-spacing:.08em;opacity:0;transition:opacity .5s;white-space:nowrap;z-index:20}
@@ -87,7 +91,7 @@
   <div id="cross"></div>
   <canvas id="map" width="150" height="120"></canvas>
   <div id="toast"></div>
-  <div id="hint"><kbd>W A S D</kbd> 移动 · <kbd>← →</kbd> 或鼠标拖动转向 · <kbd>Shift</kbd> 疾走 · <kbd>M</kbd> 地图</div>
+  <div id="hint"><span class="dtip"><kbd>W A S D</kbd> 移动 · <kbd>← →</kbd> 或鼠标拖动转向 · <kbd>Shift</kbd> 疾走 · <kbd>M</kbd> 地图</span><span class="mtip">左摇杆移动 · 右半屏拖动转向</span></div>
   <div id="touchUI">
     <div id="lookZone"></div>
     <div id="stick"><div id="stickKnob"></div></div>
