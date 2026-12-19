@@ -76,6 +76,11 @@
     background:radial-gradient(circle at 35% 30%,#d9b25a,#8a7334);opacity:.85;
     box-shadow:0 2px 10px rgba(0,0,0,.6)}
   #lookZone{position:absolute;inset:0;touch-action:none}
+  #jumpBtn{position:absolute;width:76px;height:76px;border-radius:50%;touch-action:none;
+    background:radial-gradient(circle at 35% 30%,rgba(217,178,90,.55),rgba(120,96,40,.45));
+    border:1px solid rgba(217,178,90,.5);color:#f0e2b8;font-size:22px;
+    display:flex;align-items:center;justify-content:center;
+    right:calc(20px + env(safe-area-inset-right));bottom:calc(30px + env(safe-area-inset-bottom))}
 </style>
 <script type="importmap">
 { "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/" } }
@@ -95,10 +100,11 @@
   <div id="cross"></div>
   <canvas id="map" width="150" height="120"></canvas>
   <div id="toast"></div>
-  <div id="hint"><span class="dtip"><kbd>W A S D</kbd> 移动 · 鼠标转向 · <kbd>Shift</kbd> 疾走 · <kbd>M</kbd> 地图</span><span class="mtip">左摇杆移动 · 右半屏拖动转向</span></div>
+  <div id="hint"><span class="dtip"><kbd>W A S D</kbd> 移动 · 鼠标转向 · <kbd>Shift</kbd> 疾走 · <kbd>空格</kbd> 跳 · <kbd>M</kbd> 地图</span><span class="mtip">左摇杆移动 · 右半屏拖动转向 · 右下角按钮跳</span></div>
   <div id="touchUI">
     <div id="lookZone"></div>
     <div id="stick"><div id="stickKnob"></div></div>
+    <div id="jumpBtn">跳</div>
   </div>
   <div id="start">
     <div class="card">
@@ -213,8 +219,10 @@ gl.load('./model/level0_v8.glb',
       if(!o.isMesh) return;
       o.frustumCulled=true;
       const mats=Array.isArray(o.material)?o.material:[o.material];
-      // 隐藏 Blender 里所有共面天花板 (多个 Ceiling 重叠导致 z-fighting 横纹)
-      if(mats.some(m=>m&&/Ceiling|Office Ceiling/i.test(m.name||''))){ o.visible=false; }
+      // 隐藏共面天花板(横纹) 和 与地板共面、在WebGL里变黑块的水渍/湿斑
+      if(mats.some(m=>m&&/Ceiling|Office Ceiling|Puddle|WetCarpet|WetPatch/i.test(m.name||''))){
+        o.visible=false;
+      }
       // 墙/门双面渲染, 避免从侧面看到灰色背面 (天花板已隐藏, 地板不设以免 z-fighting)
       for(const m of mats){
         if(m&&/Wall|Door|Carpet|Frame|Wood|Baseboard/i.test(m.name||'')) m.side=THREE.DoubleSide;
@@ -298,25 +306,33 @@ gl.load('./model/level0_v8.glb',
 
 // ===== 玩家 =====
 const startPos=D.start||{x:(rooms[1]||rooms[0])[0],y:(rooms[1]||rooms[0])[1]};
-const P={x:startPos.x,y:startPos.y,a:0,pitch:0};
+const P={x:startPos.x,y:startPos.y,a:0,pitch:0,z:0,vz:0};
+window.__P=P; // 便于调试/测试
 let seen=new Uint8Array(rooms.length),steps=0,win=false;
 
 // glTF: blender(x,y,z)->three(x,z,-y). 相机放在玩家身高 1.62
 function syncCam(){
-  camera.position.set(P.x,1.62,-P.y);
+  const eye=1.62+P.z;
+  camera.position.set(P.x,eye,-P.y);
   const dx=Math.cos(P.a)*Math.cos(P.pitch);
   const dz=-Math.sin(P.a)*Math.cos(P.pitch); // -y 方向
   const dy=Math.sin(P.pitch);
-  camera.lookAt(P.x+dx,1.62+dy,-P.y+dz);
+  camera.lookAt(P.x+dx,eye+dy,-P.y+dz);
   playerLight.position.set(P.x,2.4,-P.y);
 }
 
 // ===== 输入 =====
 const keys={};
 const keyMap={KeyW:'w',ArrowUp:'w',KeyS:'s',ArrowDown:'s',KeyA:'a',KeyD:'d',
-              ArrowLeft:'left',ArrowRight:'right',ShiftLeft:'shift',ShiftRight:'shift'};
+              ArrowLeft:'left',ArrowRight:'right',ShiftLeft:'shift',ShiftRight:'shift',Space:'jump'};
+function doJump(){
+  if(document.body.classList.contains('playing')&&P.z<=0.001&&P.vz<=0){
+    P.vz=4.6; // 起跳速度 m/s
+  }
+}
 window.addEventListener('keydown',e=>{
   if(e.code==='KeyM'){const m=document.getElementById('map');m.style.display=(m.style.display==='none'?'block':'none');return;}
+  if(e.code==='Space'){ doJump(); e.preventDefault(); return; }
   const k=keyMap[e.code]; if(k){keys[k]=true;e.preventDefault();}
 });
 window.addEventListener('keyup',e=>{const k=keyMap[e.code];if(k)keys[k]=false;});
@@ -346,6 +362,7 @@ stickEl.addEventListener('touchstart',e=>{if(stickId!==null)return;stickId=e.cha
 stickEl.addEventListener('touchmove',e=>{e.preventDefault();e.stopPropagation();for(const t of e.changedTouches)if(t.identifier===stickId){let dx=t.clientX-stickCx,dy=t.clientY-stickCy;const len=Math.hypot(dx,dy);if(len>stickR){dx=dx/len*stickR;dy=dy/len*stickR;}setKnob(dx,dy);joy.f=-dy/stickR;joy.s=dx/stickR;}},{passive:false});
 function stickEnd(e){for(const t of e.changedTouches)if(t.identifier===stickId)resetJoy();}
 stickEl.addEventListener('touchend',stickEnd);stickEl.addEventListener('touchcancel',stickEnd);
+document.getElementById('jumpBtn').addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();doJump();},{passive:false});
 const lookZone=document.getElementById('lookZone');
 let lookId=null,lookMx=0,lookMy=0;
 lookZone.addEventListener('touchstart',e=>{if(lookId===null){lookId=e.changedTouches[0].identifier;lookMx=e.changedTouches[0].clientX;lookMy=e.changedTouches[0].clientY;}e.preventDefault();},{passive:false});
@@ -358,14 +375,15 @@ const mapCv=document.getElementById('map'),mctx=mapCv.getContext('2d');
 function drawMap(){
   const w=mapCv.width,h=mapCv.height;mctx.fillStyle='#0c0b09';mctx.fillRect(0,0,w,h);
   const sx=w/(B[1]-B[0]),sy=h/(B[3]-B[2]);
-  const MX=x=>(x-B[0])*sx,MY=y=>(y-B[2])*sy;
+  // 地图"上北下南": 世界 +y(北) 显示在上方, 所以 Y 翻转
+  const MX=x=>(x-B[0])*sx,MY=y=>h-(y-B[2])*sy;
   for(let i=0;i<rooms.length;i++){if(!seen[i])continue;const r=rooms[i];mctx.fillStyle='rgba(180,160,90,.14)';mctx.fillRect(MX(r[0]),MY(r[1]),(r[2]-r[0])*sx,(r[3]-r[1])*sy);}
   for(const s of SPECIAL){mctx.fillStyle='rgba('+s.col[0]+','+s.col[1]+','+s.col[2]+',.35)';mctx.fillRect(MX(s.x0),MY(s.y0),(s.x1-s.x0)*sx,(s.y1-s.y0)*sy);}
   mctx.strokeStyle='rgba(200,180,110,.5)';mctx.lineWidth=1;mctx.beginPath();
   for(const s of segs){mctx.moveTo(MX(s[0]),MY(s[1]));mctx.lineTo(MX(s[2]),MY(s[3]));}
   mctx.stroke();
   mctx.fillStyle='rgba(230,210,150,.6)';for(const c of COLS)mctx.fillRect(MX(c[0])-1,MY(c[1])-1,2,2);
-  mctx.save();mctx.translate(MX(P.x),MY(P.y));mctx.rotate(-P.a);
+  mctx.save();mctx.translate(MX(P.x),MY(P.y));mctx.rotate(P.a);
   mctx.fillStyle='#ff6b5a';mctx.beginPath();mctx.moveTo(5,0);mctx.lineTo(-3,3);mctx.lineTo(-3,-3);mctx.fill();mctx.restore();
 }
 function updateHUD(ri){
@@ -413,6 +431,12 @@ function loop(now){
     }
     const ri=roomAt(P.x,P.y);if(ri>=0)seen[ri]=1;
     updateHUD(ri);
+  }
+  // 跳跃重力: 起跳 -> 抛物 -> 落地
+  if(P.z>0||P.vz>0){
+    P.vz-=12.0*dt;
+    P.z+=P.vz*dt;
+    if(P.z<=0){P.z=0;P.vz=0;}
   }
   syncCam();
   renderer.render(scene,camera);
