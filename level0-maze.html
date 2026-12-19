@@ -154,7 +154,7 @@ function areaAt(x,y){
 }
 
 // 碰撞线段 (含门洞) — 2D, 与 GLB 场景一致 (Blender XY)
-// 数据字段: orient(H水平/V垂直), coord(固定坐标), lo/hi(范围), doors([[位置,宽],...])
+// 数据字段: orient(H水平线:y=coord,x从lo到hi / V垂直线:x=coord,y从lo到hi), doors([[沿轴位置,宽],...])
 const segs=[];
 for(const w of walls){
   const o=w.orient,c=w.coord,lo=w.lo,hi=w.hi,doors=(w.doors||[]).slice().sort((p,q)=>p[0]-q[0]);
@@ -162,10 +162,11 @@ for(const w of walls){
   for(const [p,dw] of doors){
     const a=Math.max(lo,p-dw/2),b=Math.min(hi,p+dw/2);
     if(b-a<0.2) continue;
-    if(a>cur+0.02) segs.push(o==='H'?[c,cur,c,a]:[cur,c,a,c]);
+    // H: 水平线 y=c, x 从 cur 到 a → [cur,c,a,c]   V: 垂直线 x=c, y 从 cur 到 a → [c,cur,c,a]
+    if(a>cur+0.02) segs.push(o==='H'?[cur,c,a,c]:[c,cur,c,a]);
     cur=b;
   }
-  if(hi>cur+0.02) segs.push(o==='H'?[c,cur,c,hi]:[cur,c,hi,c]);
+  if(hi>cur+0.02) segs.push(o==='H'?[cur,c,hi,c]:[c,cur,c,hi]);
 }
 function canMove(nx,ny){
   const rad=0.32;
