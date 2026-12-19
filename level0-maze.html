@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
-  Level 0 · 阈界迷宫 —— 真正的 3D 第一人称探索 (WebGL / Three.js)
-  场景源自 level0/level0_v8.blend: 308 房 + 门洞 + 77 柱 + 347 灯 + 真实墙纸/地毯贴图
+  Level 0 · 阈界迷宫 —— 直接加载 level0_v8.blend 导出的 GLB 场景 (Three.js / WebGL)
+  场景/墙纸/地毯/柱子/门框全部来自原 blend; 玩家第一人称漫游
   电脑: WASD + 鼠标视角(点击锁定) / 方向键   手机: 左摇杆走 + 右半屏拖动转视角 (自动检测)
 -->
 <html lang="zh-CN">
@@ -60,8 +60,10 @@
   #win{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(5,8,6,.9);z-index:15}
   body.won #win{display:flex}
   #win .card h1{color:#9ad6a0}
-  #load{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:30;background:#0b0a09;
-    font-size:13px;letter-spacing:.2em;color:var(--amber)}
+  #load{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:30;background:#0b0a09;
+    font-size:13px;letter-spacing:.2em;color:var(--amber);gap:14px}
+  #bar{width:min(60vw,320px);height:4px;background:#2a261b;border-radius:3px;overflow:hidden}
+  #barFill{height:100%;width:0%;background:var(--amber);transition:width .2s}
   body.ready #load{display:none}
   /* ---- 手机摇杆 ---- */
   #touchUI{display:none;position:absolute;inset:0;z-index:5}
@@ -75,6 +77,9 @@
     box-shadow:0 2px 10px rgba(0,0,0,.6)}
   #lookZone{position:absolute;inset:0;touch-action:none}
 </style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/" } }
+</script>
 </head>
 <body>
 <div id="wrap">
@@ -116,32 +121,27 @@
       <a href="./">← 返回主站</a>
     </div>
   </div>
-  <div id="load">正在构建 Level 0 ……</div>
+  <div id="load"><div id="loadText">正在载入 Level 0 场景 ……</div><div id="bar"><div id="barFill"></div></div></div>
 </div>
 <script src="./maze-data.js"></script>
 <script>
-window.addEventListener('error',function(e){var l=document.getElementById('load');if(l){l.textContent='载入出错: '+(e.message||'unknown');l.style.color='#ff7a6a';}});
-window.addEventListener('unhandledrejection',function(e){var l=document.getElementById('load');if(l){l.textContent='载入出错: '+(e.reason&&e.reason.message||e.reason||'reject');l.style.color='#ff7a6a';}});
+window.addEventListener('error',function(e){var l=document.getElementById('loadText');if(l){l.textContent='载入出错: '+(e.message||'unknown');l.style.color='#ff7a6a';}});
+window.addEventListener('unhandledrejection',function(e){var l=document.getElementById('loadText');if(l){l.textContent='载入出错: '+(e.reason&&e.reason.message||e.reason||'reject');l.style.color='#ff7a6a';}});
 </script>
 <script type="module">
-import * as THREE from './vendor/three/three.module.js';
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/GLTFLoader.js';
 
 const D = window.MAZE_DATA;
-if(!D){ document.getElementById('load').textContent='迷宫数据未载入 (maze-data.js)'; throw new Error('no data'); }
+if(!D){ document.getElementById('loadText').textContent='迷宫数据未载入 (maze-data.js)'; throw new Error('no data'); }
 
 const rooms=D.rooms, walls=D.walls, B=D.bounds;
-const SPECIAL=D.special||[], COLS=D.cols||[], LIGHTS=D.lights||[];
-const EXIT=D.exit||{x:37.3,y:-25.4,r:2.2};
-const DIM=D.dims||{wallH:3,ceilH:3,colH:3,colW:0.7,lampH:2.75};
-const WH=DIM.wallH, CH=DIM.ceilH, CW=DIM.colW;
+const SPECIAL=D.special||[], COLS=D.cols||[], EXIT=D.exit||{x:37.3,y:-25.4,r:2.2};
 const isTouch = ('ontouchstart' in window)||(navigator.maxTouchPoints>0)||
                 (window.matchMedia&&window.matchMedia('(pointer:coarse)').matches);
 if(isTouch) document.body.classList.add('touch');
+const loadText=document.getElementById('loadText'), barFill=document.getElementById('barFill');
 
-// ===== 坐标: Blender(x,y,z) -> Three(x,z,y) =====
-// 玩家在 Three 的 XZ 平面移动, Y 为高度
-
-// ---- 房间/特殊区判定 ----
 function roomAt(x,y){
   for(let i=0;i<rooms.length;i++){const r=rooms[i];
     if(x>=r[0]&&x<=r[2]&&y>=r[1]&&y<=r[3]) return i;}
@@ -152,197 +152,8 @@ function areaAt(x,y){
     if(x>=s.x0&&x<=s.x1&&y>=s.y0&&y<=s.y1) return i;}
   return -1;
 }
-// 墙面颜色: 特殊区红/黑等
-function wallTint(x,y){
-  const ai=areaAt(x,y);
-  if(ai<0) return [1,1,1];
-  const k=SPECIAL[ai].k;
-  if(k.indexOf('red')===0) return [1.05,0.32,0.28];
-  if(k==='black') return [0.22,0.22,0.24];
-  if(k==='manila') return [1.05,0.92,0.7];
-  if(k==='pit') return [0.75,0.68,0.52];
-  return [1,1,1];
-}
 
-// ---- 展开墙体为段 (跳过门洞) ----
-const wallSegs=[]; // {x0,x1,z0,z1,orient,coord,tint}
-function pushWallSeg(o,c,a,b,y0,y1,tint){
-  wallSegs.push({o,c,a,b,y0,y1,t});
-}
-for(const w of walls){
-  const o=w.o, c=w.c, lo=w.l, hi=w.h, doors=(w.d||[]).slice().sort((p,q)=>p[0]-q[0]);
-  let cur=lo;
-  const segs=[];
-  for(const [p,dw] of doors){
-    const a=Math.max(lo,p-dw/2), b=Math.min(hi,p+dw/2);
-    if(b-a<0.2) continue;
-    if(a>cur+0.02) segs.push([cur,a]);
-    cur=b;
-  }
-  if(hi>cur+0.02) segs.push([cur,hi]);
-  for(const [s,e] of segs){
-    // 用段中点判断特殊区颜色
-    const mx=o==='H'?(s+e)/2:c, my=o==='H'?c:(s+e)/2;
-    pushWallSeg(o,c,s,e,0,WH,wallTint(mx,my));
-  }
-  // 门洞上方的过梁 (门高 2.2m)
-  for(const [p,dw] of doors){
-    const a=Math.max(lo,p-dw/2), b=Math.min(hi,p+dw/2);
-    if(b-a<0.2) continue;
-    const mx=o==='H'?(a+b)/2:c, my=o==='H'?c:(a+b)/2;
-    pushWallSeg(o,c,a,b,2.2,WH,wallTint(mx,my));
-  }
-}
-
-// ===== 几何构造: 手工 box, 世界坐标 UV (贴图密度 0.25, 与 Blender Mapping 一致) =====
-const TV=0.25; // wallpaper mapping scale
-function buildScene(){
-  const pos=[], norm=[], uv=[], col=[];
-  function quad(p0,p1,p2,p3,n,uvFn,colv){
-    const pts=[p0,p1,p2,p0,p2,p3];
-    for(const p of pts){
-      pos.push(p[0],p[1],p[2]); norm.push(n[0],n[1],n[2]);
-      const t=uvFn(p[0],p[1],p[2]); uv.push(t[0],t[1]);
-      col.push(colv[0],colv[1],colv[2]);
-    }
-  }
-  function box(x0,y0,z0,x1,y1,z1,uvFn,colv){
-    const c000=[x0,y0,z0],c100=[x1,y0,z0],c110=[x1,y1,z0],c010=[x0,y1,z0];
-    const c001=[x0,y0,z1],c101=[x1,y0,z1],c111=[x1,y1,z1],c011=[x0,y1,z1];
-    quad(c000,c100,c110,c010,[0,0,-1],uvFn,colv);
-    quad(c101,c001,c011,c111,[0,0,1],uvFn,colv);
-    quad(c000,c010,c011,c001,[-1,0,0],uvFn,colv);
-    quad(c100,c101,c111,c110,[1,0,0],uvFn,colv);
-    quad(c000,c001,c101,c100,[0,-1,0],uvFn,colv);
-    quad(c010,c110,c111,c011,[0,1,0],uvFn,colv);
-  }
-  // 墙: H墙沿X, V墙沿Z; UV 按 Blender Object coord *0.25
-  const T=0.18;
-  for(const s of wallSegs){
-    let uvFn;
-    if(s.o==='H'){ uvFn=(x,y,z)=>[x*TV,y*TV]; box(s.a,s.y0,s.c-T/2,s.b,s.y1,s.c+T/2,uvFn,s.t); }
-    else { uvFn=(x,y,z)=>[z*TV,y*TV]; box(s.c-T/2,s.y0,s.a,s.c+T/2,s.y1,s.b,uvFn,s.t); }
-  }
-  // 柱子
-  for(const cc of COLS){
-    const x=cc[0], z=cc[1], h=CW/2;
-    const uvFn=(px,py,pz)=>[px*TV,py*TV];
-    box(x-h,0,z-h,x+h,CH,z+h,uvFn,[1,1,1]);
-  }
-  const g=new THREE.BufferGeometry();
-  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
-  g.setAttribute('normal',new THREE.Float32BufferAttribute(norm,3));
-  g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
-  g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
-  return g;
-}
-
-// ===== Three.js 初始化 =====
-const canvas=document.getElementById('cv');
-const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
-renderer.outputColorSpace=THREE.SRGBColorSpace;
-renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.05;
-
-const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x9a8c5e);
-scene.fog=new THREE.FogExp2(0x9a8c5e,0.021);
-
-const camera=new THREE.PerspectiveCamera(72,1,0.05,120);
-camera.rotation.order='YXZ';
-
-// 贴图
-const loader=new THREE.TextureLoader();
-const wallpaper=loader.load('./textures/wallpaper.jpg');
-wallpaper.wrapS=wallpaper.wrapT=THREE.RepeatWrapping;
-wallpaper.colorSpace=THREE.SRGBColorSpace;
-wallpaper.anisotropy=renderer.capabilities.getMaxAnisotropy();
-const carpet=loader.load('./textures/carpet.jpg');
-carpet.wrapS=carpet.wrapT=THREE.RepeatWrapping;
-carpet.repeat.set(60,85);
-carpet.colorSpace=THREE.SRGBColorSpace;
-carpet.anisotropy=renderer.capabilities.getMaxAnisotropy();
-
-// 光照
-scene.add(new THREE.AmbientLight(0xfff3d0,0.55));
-const hemi=new THREE.HemisphereLight(0xfff6da,0x6b5f3d,0.5); scene.add(hemi);
-// 跟随玩家的点光 (模拟附近天花板灯)
-const playerLight=new THREE.PointLight(0xfff2cc,26,20,1.6); scene.add(playerLight);
-
-// 墙体材质 (墙纸贴图 + 顶点色做特殊区染色)
-const wallMat=new THREE.MeshStandardMaterial({map:wallpaper,vertexColors:true,side:THREE.DoubleSide,roughness:0.95});
-const wallMesh=new THREE.Mesh(buildScene(),wallMat);
-scene.add(wallMesh);
-
-// 地板
-const floorGeo=new THREE.PlaneGeometry(120,170);
-floorGeo.rotateX(-Math.PI/2);
-const floorMat=new THREE.MeshStandardMaterial({map:carpet,roughness:1,color:0xd8c98f});
-const floor=new THREE.Mesh(floorGeo,floorMat); floor.position.y=0.001; scene.add(floor);
-
-// 天花板
-const ceilGeo=new THREE.PlaneGeometry(120,170);
-ceilGeo.rotateX(Math.PI/2);
-const ceilMat=new THREE.MeshStandardMaterial({color:0x6b6247,roughness:1,side:THREE.DoubleSide});
-const ceil=new THREE.Mesh(ceilGeo,ceilMat); ceil.position.y=CH; scene.add(ceil);
-
-// 天花板发光灯板 (合并到单一几何)
-(function(){
-  const pos=[],uv=[];
-  function add(x,z,w,h){
-    const y=CH-0.02;
-    const a=[x-w/2,y,z-h/2],b=[x+w/2,y,z-h/2],c=[x+w/2,y,z+h/2],d=[x-w/2,y,z+h/2];
-    for(const p of [a,b,c,a,c,d]){pos.push(p[0],p[1],p[2]);uv.push(0,0);}
-  }
-  // 2m 网格, 与 Blender 一致的概率点亮
-  for(let gx=-60;gx<60;gx+=2){
-    for(let gy=-85;gy<85;gy+=2){
-      const lit=(((gx/2*73856093)^(gy/2*19349663))>>>0)%100<22;
-      if(lit) add(gx+1,gy+1,1.2,0.6);
-    }
-  }
-  const g=new THREE.BufferGeometry();
-  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
-  g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
-  g.computeVertexNormals();
-  const m=new THREE.MeshBasicMaterial({color:0xfff8e0,side:THREE.DoubleSide});
-  scene.add(new THREE.Mesh(g,m));
-})();
-
-// 特殊区地面色块 (红屋/黑屋等)
-(function(){
-  for(const s of SPECIAL){
-    const k=s.k;
-    let color=null,op=0.55;
-    if(k.indexOf('red')===0) color=0x7e1f18;
-    else if(k==='black') {color=0x0a0a0c;op=0.92;}
-    else if(k==='manila') color=0x8a6a3a;
-    else if(k==='pit') color=0x2a241a;
-    if(color===null) continue;
-    const g=new THREE.PlaneGeometry(s.x1-s.x0,s.y1-s.y0);
-    g.rotateX(-Math.PI/2);
-    const m=new THREE.MeshBasicMaterial({color,transparent:true,opacity:op,depthWrite:false});
-    const mesh=new THREE.Mesh(g,m);
-    mesh.position.set((s.x0+s.x1)/2,0.006,(s.y0+s.y1)/2);
-    scene.add(mesh);
-  }
-})();
-
-// 出口绿光标记
-const exitMark=new THREE.Mesh(
-  new THREE.PlaneGeometry(2,2.4),
-  new THREE.MeshBasicMaterial({color:0x8fe0a0,transparent:true,opacity:0.35,side:THREE.DoubleSide})
-);
-exitMark.position.set(EXIT.x,1.2,EXIT.y);
-scene.add(exitMark);
-
-// ===== 玩家状态 =====
-const sr=rooms[1]||rooms[0];
-const P={x:(sr[0]+sr[2])/2,y:(sr[1]+sr[3])/2,a:0,pitch:0};
-let seen=new Uint8Array(rooms.length),steps=0,win=false;
-
-// ===== 碰撞线段 (含门洞) =====
+// 碰撞线段 (含门洞) — 2D, 与 GLB 场景一致 (Blender XY)
 const segs=[];
 for(const w of walls){
   const o=w.o,c=w.c,lo=w.l,hi=w.h,doors=(w.d||[]).slice().sort((p,q)=>p[0]-q[0]);
@@ -356,7 +167,7 @@ for(const w of walls){
   if(hi>cur+0.02) segs.push(o==='H'?[c,cur,c,hi]:[cur,c,hi,c]);
 }
 function canMove(nx,ny){
-  const rad=0.35;
+  const rad=0.32;
   for(const s of segs){
     const x1=s[0],y1=s[1],x2=s[2],y2=s[3];
     const dx=x2-x1,dy=y2-y1,L=dx*dx+dy*dy;
@@ -365,11 +176,92 @@ function canMove(nx,ny){
     if((nx-px)**2+(ny-py)**2<rad*rad) return false;
   }
   for(const cc of COLS){
-    const cx=Math.max(cc[0]-CW/2,Math.min(nx,cc[0]+CW/2));
-    const cy=Math.max(cc[1]-CW/2,Math.min(ny,cc[1]+CW/2));
+    const cx=Math.max(cc[0]-0.35,Math.min(nx,cc[0]+0.35));
+    const cy=Math.max(cc[1]-0.35,Math.min(ny,cc[1]+0.35));
     if((nx-cx)**2+(ny-cy)**2<rad*rad) return false;
   }
   return true;
+}
+
+// ===== Three =====
+const canvas=document.getElementById('cv');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=0.62;
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x6b6242);
+scene.fog=new THREE.FogExp2(0x88794c,0.024);
+const camera=new THREE.PerspectiveCamera(72,1,0.05,160);
+camera.rotation.order='YXZ';
+scene.add(new THREE.AmbientLight(0xfff3d0,0.28));
+const playerLight=new THREE.PointLight(0xffe9b8,18,16,1.8); scene.add(playerLight);
+
+// 加载 GLB
+const gl=new GLTFLoader();
+gl.load('./model/level0_v8.glb',
+  (g)=>{
+    // glTF 是 Y-up: Blender (x,y,z) -> three (x, z, -y)
+    // 导出时 export_yup=True, 模型整体已经转换好, 直接加入即可
+    const model=g.scene;
+    model.traverse(o=>{
+      if(o.isMesh){
+        o.frustumCulled=true;
+        const mats=Array.isArray(o.material)?o.material:[o.material];
+        // 隐藏 Blender 原天花板 (其法线贴图在 WebGL 下有条纹伪影), 用干净灯板替代
+        const isCeiling=mats.some(m=>m&&/Ceiling|Downlight|Flicker/i.test(m.name||''));
+        if(isCeiling){ o.visible=false; return; }
+      }
+    });
+    scene.add(model);
+
+    // 自建干净天花板 (3m) + 发光灯板, 贴近 Blender 观感
+    const CH=3.0;
+    const ceilGeo=new THREE.PlaneGeometry(120.4,170.4);
+    ceilGeo.rotateX(Math.PI/2);
+    const ceil=new THREE.Mesh(ceilGeo,new THREE.MeshStandardMaterial({color:0x8a7d55,roughness:1,side:THREE.DoubleSide}));
+    ceil.position.y=CH; scene.add(ceil);
+    (function(){
+      const pos=[];
+      function add(x,z,w,h){
+        const y=CH-0.015;
+        const a=[x-w/2,y,z-h/2],b=[x+w/2,y,z-h/2],c=[x+w/2,y,z+h/2],d=[x-w/2,y,z+h/2];
+        for(const p of [a,b,c,a,c,d])pos.push(p[0],p[1],p[2]);
+      }
+      // glTF Y-up: blender(x,y,z)->three(x,z,-y); 灯按 2m 网格
+      for(let gx=-60;gx<60;gx+=2)for(let gy=-85;gy<85;gy+=2){
+        const lit=(((gx/2*73856093)^(gy/2*19349663))>>>0)%100<22;
+        if(lit)add(gx+1,-(gy+1),1.2,0.6);
+      }
+      const g=new THREE.BufferGeometry();
+      g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+      g.computeVertexNormals();
+      scene.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xfff6d8,side:THREE.DoubleSide})));
+    })();
+
+    barFill.style.width='100%';
+    setTimeout(()=>document.body.classList.add('ready'),150);
+  },
+  (ev)=>{
+    if(ev.lengthComputable){ const pct=Math.round(ev.loaded/ev.total*100); barFill.style.width=pct+'%'; loadText.textContent='正在载入 Level 0 场景 …… '+pct+'%'; }
+  },
+  (err)=>{ loadText.textContent='场景载入失败: '+(err&&err.message||err); loadText.style.color='#ff7a6a'; console.error(err); }
+);
+
+// ===== 玩家 =====
+const sr=rooms[1]||rooms[0];
+const P={x:(sr[0]+sr[2])/2,y:(sr[1]+sr[3])/2,a:0,pitch:0};
+let seen=new Uint8Array(rooms.length),steps=0,win=false;
+
+// glTF: blender(x,y,z)->three(x,z,-y). 相机放在玩家身高 1.62
+function syncCam(){
+  camera.position.set(P.x,1.62,-P.y);
+  const dx=Math.cos(P.a)*Math.cos(P.pitch);
+  const dz=-Math.sin(P.a)*Math.cos(P.pitch); // -y 方向
+  const dy=Math.sin(P.pitch);
+  camera.lookAt(P.x+dx,1.62+dy,-P.y+dz);
+  playerLight.position.set(P.x,2.4,-P.y);
 }
 
 // ===== 输入 =====
@@ -381,91 +273,55 @@ window.addEventListener('keydown',e=>{
   const k=keyMap[e.code]; if(k){keys[k]=true;e.preventDefault();}
 });
 window.addEventListener('keyup',e=>{const k=keyMap[e.code];if(k)keys[k]=false;});
-
-// PC 鼠标: 点击锁定视角
 let dragging=false,lastMx=0,lastMy=0;
 canvas.addEventListener('click',()=>{
-  if(!isTouch && document.body.classList.contains('playing') && document.pointerLockElement!==canvas){
+  if(!isTouch && document.body.classList.contains('playing') && document.pointerLockElement!==canvas)
     canvas.requestPointerLock&&canvas.requestPointerLock();
-  }
 });
-document.addEventListener('pointerlockchange',()=>{});
 canvas.addEventListener('mousedown',e=>{dragging=true;lastMx=e.clientX;lastMy=e.clientY;});
 window.addEventListener('mouseup',()=>{dragging=false;});
 window.addEventListener('mousemove',e=>{
-  if(!isTouch){
-    const locked=document.pointerLockElement===canvas;
-    if(locked){ P.a+=e.movementX*0.0022; P.pitch=Math.max(-1.2,Math.min(1.2,P.pitch-e.movementY*0.0022)); }
-    else if(dragging){ P.a+=(e.clientX-lastMx)*0.004; P.pitch=Math.max(-1.2,Math.min(1.2,P.pitch-(e.clientY-lastMy)*0.003)); lastMx=e.clientX;lastMy=e.clientY; }
+  if(isTouch)return;
+  if(document.pointerLockElement===canvas){
+    P.a+=e.movementX*0.0022; P.pitch=Math.max(-1.2,Math.min(1.2,P.pitch-e.movementY*0.0022));
+  }else if(dragging){
+    P.a+=(e.clientX-lastMx)*0.004; P.pitch=Math.max(-1.2,Math.min(1.2,P.pitch-(e.clientY-lastMy)*0.003));
+    lastMx=e.clientX;lastMy=e.clientY;
   }
 });
-
-// 手机摇杆
 const joy={f:0,s:0};
 const stickEl=document.getElementById('stick'),knob=document.getElementById('stickKnob');
 let stickId=null,stickCx=0,stickCy=0,stickR=62;
 function rectC(){const r=stickEl.getBoundingClientRect();stickCx=r.left+r.width/2;stickCy=r.top+r.height/2;stickR=r.width/2;}
 function setKnob(dx,dy){knob.style.transform='translate('+dx+'px,'+dy+'px)';}
 function resetJoy(){joy.f=joy.s=0;setKnob(0,0);stickId=null;}
-stickEl.addEventListener('touchstart',e=>{
-  if(stickId!==null)return; stickId=e.changedTouches[0].identifier;rectC();
-  e.preventDefault();e.stopPropagation();
-},{passive:false});
-stickEl.addEventListener('touchmove',e=>{
-  e.preventDefault();e.stopPropagation();
-  for(const t of e.changedTouches) if(t.identifier===stickId){
-    let dx=t.clientX-stickCx,dy=t.clientY-stickCy;const len=Math.hypot(dx,dy);
-    if(len>stickR){dx=dx/len*stickR;dy=dy/len*stickR;}
-    setKnob(dx,dy);joy.f=-dy/stickR;joy.s=dx/stickR;
-  }
-},{passive:false});
-function stickEnd(e){for(const t of e.changedTouches) if(t.identifier===stickId)resetJoy();}
+stickEl.addEventListener('touchstart',e=>{if(stickId!==null)return;stickId=e.changedTouches[0].identifier;rectC();e.preventDefault();e.stopPropagation();},{passive:false});
+stickEl.addEventListener('touchmove',e=>{e.preventDefault();e.stopPropagation();for(const t of e.changedTouches)if(t.identifier===stickId){let dx=t.clientX-stickCx,dy=t.clientY-stickCy;const len=Math.hypot(dx,dy);if(len>stickR){dx=dx/len*stickR;dy=dy/len*stickR;}setKnob(dx,dy);joy.f=-dy/stickR;joy.s=dx/stickR;}},{passive:false});
+function stickEnd(e){for(const t of e.changedTouches)if(t.identifier===stickId)resetJoy();}
 stickEl.addEventListener('touchend',stickEnd);stickEl.addEventListener('touchcancel',stickEnd);
-
-// 右半屏拖动转向
 const lookZone=document.getElementById('lookZone');
 let lookId=null,lookMx=0,lookMy=0;
-lookZone.addEventListener('touchstart',e=>{
-  if(lookId===null){lookId=e.changedTouches[0].identifier;lookMx=e.changedTouches[0].clientX;lookMy=e.changedTouches[0].clientY;}
-  e.preventDefault();
-},{passive:false});
-lookZone.addEventListener('touchmove',e=>{
-  for(const t of e.changedTouches) if(t.identifier===lookId){
-    P.a+=(t.clientX-lookMx)*0.005;P.pitch=Math.max(-1.2,Math.min(1.2,P.pitch-(t.clientY-lookMy)*0.003));
-    lookMx=t.clientX;lookMy=t.clientY;
-  }
-  e.preventDefault();
-},{passive:false});
-function lookEnd(e){for(const t of e.changedTouches) if(t.identifier===lookId)lookId=null;}
+lookZone.addEventListener('touchstart',e=>{if(lookId===null){lookId=e.changedTouches[0].identifier;lookMx=e.changedTouches[0].clientX;lookMy=e.changedTouches[0].clientY;}e.preventDefault();},{passive:false});
+lookZone.addEventListener('touchmove',e=>{for(const t of e.changedTouches)if(t.identifier===lookId){P.a+=(t.clientX-lookMx)*0.005;P.pitch=Math.max(-1.2,Math.min(1.2,P.pitch-(t.clientY-lookMy)*0.003));lookMx=t.clientX;lookMy=t.clientY;}e.preventDefault();},{passive:false});
+function lookEnd(e){for(const t of e.changedTouches)if(t.identifier===lookId)lookId=null;}
 lookZone.addEventListener('touchend',lookEnd);lookZone.addEventListener('touchcancel',lookEnd);
 
-// ===== 小地图 =====
+// ===== HUD / 地图 =====
 const mapCv=document.getElementById('map'),mctx=mapCv.getContext('2d');
 function drawMap(){
-  const w=mapCv.width,h=mapCv.height;
-  mctx.fillStyle='#0c0b09';mctx.fillRect(0,0,w,h);
+  const w=mapCv.width,h=mapCv.height;mctx.fillStyle='#0c0b09';mctx.fillRect(0,0,w,h);
   const sx=w/(B[1]-B[0]),sy=h/(B[3]-B[2]);
   const MX=x=>(x-B[0])*sx,MY=y=>(y-B[2])*sy;
-  for(let i=0;i<rooms.length;i++){
-    if(!seen[i])continue;const r=rooms[i];
-    mctx.fillStyle='rgba(180,160,90,.14)';
-    mctx.fillRect(MX(r[0]),MY(r[1]),(r[2]-r[0])*sx,(r[3]-r[1])*sy);
-  }
-  for(const s of SPECIAL){
-    mctx.fillStyle='rgba('+s.col[0]+','+s.col[1]+','+s.col[2]+',.35)';
-    mctx.fillRect(MX(s.x0),MY(s.y0),(s.x1-s.x0)*sx,(s.y1-s.y0)*sy);
-  }
+  for(let i=0;i<rooms.length;i++){if(!seen[i])continue;const r=rooms[i];mctx.fillStyle='rgba(180,160,90,.14)';mctx.fillRect(MX(r[0]),MY(r[1]),(r[2]-r[0])*sx,(r[3]-r[1])*sy);}
+  for(const s of SPECIAL){mctx.fillStyle='rgba('+s.col[0]+','+s.col[1]+','+s.col[2]+',.35)';mctx.fillRect(MX(s.x0),MY(s.y0),(s.x1-s.x0)*sx,(s.y1-s.y0)*sy);}
   mctx.strokeStyle='rgba(200,180,110,.5)';mctx.lineWidth=1;mctx.beginPath();
   for(const s of segs){mctx.moveTo(MX(s[0]),MY(s[1]));mctx.lineTo(MX(s[2]),MY(s[3]));}
   mctx.stroke();
-  mctx.fillStyle='rgba(230,210,150,.6)';
-  for(const c of COLS)mctx.fillRect(MX(c[0])-1,MY(c[1])-1,2,2);
+  mctx.fillStyle='rgba(230,210,150,.6)';for(const c of COLS)mctx.fillRect(MX(c[0])-1,MY(c[1])-1,2,2);
   mctx.fillStyle='#9ad6a0';mctx.fillRect(MX(EXIT.x)-2,MY(EXIT.y)-2,4,4);
   mctx.save();mctx.translate(MX(P.x),MY(P.y));mctx.rotate(P.a);
-  mctx.fillStyle='#ff6b5a';mctx.beginPath();mctx.moveTo(5,0);mctx.lineTo(-3,3);mctx.lineTo(-3,-3);mctx.fill();
-  mctx.restore();
+  mctx.fillStyle='#ff6b5a';mctx.beginPath();mctx.moveTo(5,0);mctx.lineTo(-3,3);mctx.lineTo(-3,-3);mctx.fill();mctx.restore();
 }
-
 function updateHUD(ri){
   document.getElementById('pos').textContent=P.x.toFixed(1)+', '+P.y.toFixed(1);
   document.getElementById('room').textContent=(ri>=0?'#'+ri:'走廊/墙');
@@ -478,61 +334,28 @@ function updateHUD(ri){
   const idx=Math.round(((P.a/(2*Math.PI))%1+1)*8)%8;
   document.getElementById('compass').textContent=dirs[idx]+' '+(P.a*180/Math.PI|0)+'°';
 }
-function toast(msg){
-  const t=document.getElementById('toast');t.textContent=msg;t.style.opacity=1;
-  clearTimeout(toast._t);toast._t=setTimeout(()=>t.style.opacity=0,2400);
-}
-function triggerWin(){
-  win=true;document.body.classList.add('won');
-  if(document.pointerLockElement)document.exitPointerLock();
-  document.getElementById('winstat').textContent=
-    '走过 '+steps+' 步 · 探索 '+Array.prototype.reduce.call(seen,(a,b)=>a+b,0)+' 个房间';
-}
-function reset(){
-  P.x=(sr[0]+sr[2])/2;P.y=(sr[1]+sr[3])/2;P.a=0;P.pitch=0;
-  seen=new Uint8Array(rooms.length);steps=0;win=false;
-  document.body.classList.remove('won');document.body.classList.add('playing');
-}
-
-document.getElementById('begin').addEventListener('click',()=>{
-  document.body.classList.add('playing');
-  toast('你切入了 Level 0 ……');
-  if(!isTouch && canvas.requestPointerLock) canvas.requestPointerLock();
-});
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.style.opacity=1;clearTimeout(toast._t);toast._t=setTimeout(()=>t.style.opacity=0,2400);}
+function triggerWin(){win=true;document.body.classList.add('won');if(document.pointerLockElement)document.exitPointerLock();document.getElementById('winstat').textContent='走过 '+steps+' 步 · 探索 '+Array.prototype.reduce.call(seen,(a,b)=>a+b,0)+' 个房间';}
+function reset(){P.x=(sr[0]+sr[2])/2;P.y=(sr[1]+sr[3])/2;P.a=0;P.pitch=0;seen=new Uint8Array(rooms.length);steps=0;win=false;document.body.classList.remove('won');document.body.classList.add('playing');}
+document.getElementById('begin').addEventListener('click',()=>{document.body.classList.add('playing');toast('你切入了 Level 0 ……');if(!isTouch&&canvas.requestPointerLock)canvas.requestPointerLock();});
 document.getElementById('again').addEventListener('click',reset);
-
-// 自测参数
-try{
-  const qs=new URLSearchParams(location.search);
-  if(qs.get('autostart')==='1'){
-    document.body.classList.add('playing');
-    if(qs.has('x'))P.x=parseFloat(qs.get('x'));
-    if(qs.has('y'))P.y=parseFloat(qs.get('y'));
-    if(qs.has('a'))P.a=parseFloat(qs.get('a'));
-  }
+try{const qs=new URLSearchParams(location.search);
+  if(qs.get('autostart')==='1'){document.body.classList.add('playing');if(qs.has('x'))P.x=parseFloat(qs.get('x'));if(qs.has('y'))P.y=parseFloat(qs.get('y'));if(qs.has('a'))P.a=parseFloat(qs.get('a'));}
   if(qs.get('touch')==='1')document.body.classList.add('touch');
 }catch(e){}
 
-// ===== 主循环 =====
-function resize(){
-  const w=innerWidth,h=innerHeight;
-  renderer.setSize(w,h,false);
-  camera.aspect=w/h;camera.updateProjectionMatrix();
-}
-window.addEventListener('resize',resize);
-window.addEventListener('orientationchange',()=>setTimeout(resize,200));
-resize();
+function resize(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}
+window.addEventListener('resize',resize);window.addEventListener('orientationchange',()=>setTimeout(resize,200));resize();
 
-let last=performance.now(),t=0;
+let last=performance.now();
 function loop(now){
   requestAnimationFrame(loop);
-  const dt=Math.min(0.05,(now-last)/1000);last=now;t+=dt;
-  if(!win && document.body.classList.contains('playing')){
+  const dt=Math.min(0.05,(now-last)/1000);last=now;
+  if(!win&&document.body.classList.contains('playing')){
     const spd=(keys.shift?7.5:3.6)*dt;
-    if(keys.left)P.a-=1.9*dt; if(keys.right)P.a+=1.9*dt;
+    if(keys.left)P.a-=1.9*dt;if(keys.right)P.a+=1.9*dt;
     let fwd=0,str=0;
-    if(keys.w)fwd+=1; if(keys.s)fwd-=1;
-    if(keys.d)str+=1; if(keys.a)str-=1;
+    if(keys.w)fwd+=1;if(keys.s)fwd-=1;if(keys.d)str+=1;if(keys.a)str-=1;
     if(joy.f||joy.s){fwd=joy.f;str=joy.s;}
     if(fwd||str){
       const m=Math.hypot(fwd,str);fwd/=m;str/=m;
@@ -542,28 +365,14 @@ function loop(now){
       if(canMove(P.x,P.y+dy))P.y+=dy;
       steps++;
     }
-    const ri=roomAt(P.x,P.y);
-    if(ri>=0)seen[ri]=1;
+    const ri=roomAt(P.x,P.y);if(ri>=0)seen[ri]=1;
     if(Math.hypot(P.x-EXIT.x,P.y-EXIT.y)<EXIT.r)triggerWin();
-    // 出口标记脉动
-    exitMark.material.opacity=0.25+0.18*Math.sin(t*3);
     updateHUD(ri);
   }
-  // 更新相机
-  camera.position.set(P.x,1.62,P.y);
-  camera.lookAt(P.x+Math.cos(P.a)*Math.cos(P.pitch),1.62+Math.sin(P.pitch),P.y+Math.sin(P.a)*Math.cos(P.pitch));
-  playerLight.position.set(P.x,2.4,P.y);
+  syncCam();
   renderer.render(scene,camera);
   drawMap();
 }
-
-// 贴图加载完再显示
-let loaded=0;
-for(const tex of [wallpaper,carpet]){
-  if(tex.image) continue;
-  tex.addEventListener?tex.addEventListener('load',()=>{if(++loaded>=2)document.body.classList.add('ready');}):null;
-}
-setTimeout(()=>document.body.classList.add('ready'),1200);
 requestAnimationFrame(loop);
 </script>
 </body>
