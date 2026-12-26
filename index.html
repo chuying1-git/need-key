@@ -3213,6 +3213,7 @@
   .soc-msg-meta { font-size: 10px; color: var(--soc-dim); display: flex; gap: 8px; }
   .soc-msg-meta .soc-act { cursor: pointer; }
   .soc-msg-meta .soc-act:hover { color: var(--soc-accent-ink); }
+  .soc-revoked-text { color: var(--soc-dim); font-style: italic; }
   .soc-compose {
     padding: 10px 14px; border-top: 1px solid var(--soc-line);
     display: flex; gap: 8px; align-items: flex-end;
@@ -7538,6 +7539,27 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
       closeModal();
     }).catch(function () {});
   }
+  /* v56：服务端确认账号已被删除 / 登录已失效时，立刻清本机会话并退出登录。
+     用 scope=local 只清本地，不再依赖已被删掉的账号还能请求云端登出接口。 */
+  function forceLogout(reason) {
+    if (!currentUser && !currentName) return;
+    try {
+      if (client && client.auth && client.auth.signOut) {
+        var p = client.auth.signOut({ scope: "local" });
+        if (p && p.catch) p.catch(function () {});
+      }
+    } catch (e) {}
+    lastDevUid = "";
+    currentUser = null; currentName = ""; currentAva = "";
+    try { if (window.__soc && window.__soc.onLogout) window.__soc.onLogout(reason); } catch (e) {}
+    refreshAccount();
+    refreshBoard();
+    try {
+      openModal("login");
+      authMsg.textContent = reason || "该账号已失效，已自动退出登录。";
+      authMsg.className = "frog-auth-msg err";
+    } catch (e) {}
+  }
   logoutBtn.addEventListener("click", doSignOut);
   if (gOut) gOut.addEventListener("click", doSignOut);
   if (gOpen) gOpen.addEventListener("click", function () { openModal("login"); });
@@ -8188,8 +8210,36 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     },
     refreshVisitorBeat: function () { beatVisitor(); },
     /* v19：管理后台用的 Edge Function 基址 */
-    fnBase: function () { return SUPABASE_URL + "/functions/v1/admin"; }
+    fnBase: function () { return SUPABASE_URL + "/functions/v1/admin"; },
+    /* v56：当前服务端裁定的角色（owner / staff / ""），给系统通知撤回按钮判可见性 */
+    accountRole: function () { try { return (window.__nkAccountRole && window.__nkAccountRole()) || ""; } catch (e) { return ""; } },
+    forceLogout: forceLogout
   };
+
+  /* v56：在线登录有效性检查——被后台删号后，即使对方已经把站内消息关掉，
+     也在约 2 秒内清本机会话、退出登录并弹回登录框，不让已删账号继续挂着。 */
+  var sessionProbing = false;
+  function probeSessionAlive() {
+    if (!client || !currentUser || sessionProbing) return;
+    var who = currentUser;
+    sessionProbing = true;
+    var fin = function () { sessionProbing = false; };
+    try {
+      window.__supabase.accessToken().then(function (tk) {
+        if (!tk) { if (currentUser === who) forceLogout("该账号已被删除或登录已失效，已自动退出登录。"); return null; }
+        return fetch(window.__supabase.fnBase(), {
+          method: "POST", headers: { "Content-Type": "text/plain;charset=UTF-8" },
+          body: JSON.stringify({ action: "session", token: tk }),
+          referrerPolicy: "no-referrer", credentials: "omit"
+        }).then(function (r) { return r.ok ? r.json() : null; }).then(function (res) {
+          if (currentUser === who && res && res.ok && res.valid === false) {
+            forceLogout("该账号已被删除或登录已失效，已自动退出登录。");
+          }
+        });
+      }).catch(function () {}).then(fin, fin);
+    } catch (e) { fin(); }
+  }
+  setInterval(probeSessionAlive, 1800);
 
   /* 登录态变化（青蛙那边 setSession）会更新 currentName，
      这里不监听，靠 beat 每 5s 自然带最新账号名 */
@@ -9243,6 +9293,8 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
   });
 
   /* v28：登录/退出账号变化时重新判定门禁（gate 内部会核对 roleUid 是否还是当前账号） */
+  /* v56：跨脚本给站内消息读「当前服务端裁定的角色」，用于系统通知撤回按钮 */
+  window.__nkAccountRole = function () { return myRole || ""; };
   window.__acctChanged = function () {
     if (myRole && roleUid !== curUid()) { myRole = ""; roleUid = ""; tok = ""; pw = ""; loadedOnce = false; exited = false; }
     gate();
@@ -9456,6 +9508,17 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
   }
 
   /* ========== v40 系统通知（管理消息）：拉我收到的（广播 + 定向） ========== */
+  var SYS_REVOKED_BODY = '__NK_SYS_REVOKED__';   /* v56：与 admin 函数约定的撤回标记 */
+  function sysIsRevoked(x) { return !!(x && String(x.body || '') === SYS_REVOKED_BODY); }
+  function sysSentByOwner(x) { return String((x && x.sender_name) || '') === '站长'; }
+  function canRevokeSysMsg(x) {
+    if (!x || sysIsRevoked(x)) return false;
+    var r = '';
+    try { r = (window.__supabase && window.__supabase.accountRole) ? window.__supabase.accountRole() : ''; } catch (e) {}
+    if (r === 'owner') return true;                 /* 站长：管理发的和站长发的都能撤 */
+    if (r === 'staff') return !sysSentByOwner(x);   /* 管理员：能撤管理员发的（含自己和别的管理），不能撤站长发的 */
+    return false;
+  }
   function loadSysMsgs(cb) {
     var c = sb(), m = me();
     if (!c || !m.uid) { state.sysMsgs = []; if (cb) cb(); return; }
@@ -9498,6 +9561,32 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
       else toast('删除失败');
     }).catch(function () { toast('删除失败'); });
   }
+  /* v56：撤回系统通知——权限由 admin 函数服务端裁定（这里只负责发请求） */
+  function revokeSysMsg(id) {
+    if (!window.confirm('撤回这条系统通知？\n撤回后所有收到的人都会看到「该通知已撤回」，原内容不再显示。')) return;
+    var base = (window.__supabase && window.__supabase.fnBase) ? window.__supabase.fnBase() : '';
+    if (!base) { toast('后端未就绪'); return; }
+    var gp = (window.__supabase && window.__supabase.accessToken) ? window.__supabase.accessToken() : Promise.resolve('');
+    gp.then(function (t) {
+      return fetch(base, {
+        method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+        body: JSON.stringify({ token: t, action: 'revokemsg', id: id }),
+        referrerPolicy: 'no-referrer', credentials: 'omit'
+      });
+    }).then(function (r) { return r.json(); }).then(function (res) {
+      if (res && res.ok) {
+        state.sysMsgs.forEach(function (x) { if (Number(x.id) === Number(id)) x.body = SYS_REVOKED_BODY; });
+        state._msgSig = '';
+        state._listSig = '';
+        loadSysMsgs(function () {
+          if (state.convUid === state.SYS_UID) renderMsgs();
+          renderList();
+          updateBadge();
+        });
+        toast('已撤回通知');
+      } else toast((res && res.msg) || '撤回失败');
+    }).catch(function () { toast('撤回失败'); });
+  }
 
   /* ========== v55：好友账号状态标记（封号 / 该账户已删除） ========== */
   function friendMark(rel) {
@@ -9534,7 +9623,14 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
           var isMine = (r.uid === m.uid);       /* 我发出的 */
           var other = isMine ? r.fid : r.uid;   /* 对方 uid */
           if (!other || other === m.uid) return;
-          var rank = function (s) { return s === 'deleted' ? 3 : (s === 'friend' ? 2 : (s === 'pending' ? 1 : 0)); };
+          /* v56：deleted 只写在幸存好友自己那一向（uid=幸存好友, fid=已删号），
+             含义是「我的这位好友已删号」。别人→我的行如果标 deleted，说明被删的是我，
+             绝不能反向把对方标成已删除；被删会话应立即退出。 */
+          if (r.status === 'deleted') {
+            if (isMine) merged[other] = { uid: other, status: 'deleted', created_at: r.created_at };
+            return;
+          }
+          var rank = function (s) { return s === 'friend' ? 2 : (s === 'pending' ? 1 : 0); };
           if (isMine && r.status === 'pending') {
             /* 我发出的申请：对方还没同意 —— 只在没有别的记录时记为 outgoing */
             if (!merged[other]) merged[other] = { uid: other, status: 'outgoing', created_at: r.created_at };
@@ -9848,7 +9944,7 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
 
           /* 签名缓存：列表内容没变就不重画（防轮询闪烁）*/
           var listSig = 'chat|' + state.tab + '|' + state.convUid + '|' + sysUnread() + '|' +
-            state.sysMsgs.map(function (x) { return x.id; }).join(',') + '|' +
+            state.sysMsgs.map(function (x) { return x.id + ':' + (sysIsRevoked(x) ? 'R' : 'A'); }).join(',') + '|' +
             arr.map(function (a) { return a.uid + ':' + (a.last ? a.last.id + (a.last.revoked ? 'r' : '') : '') + ':' + (state.unread[a.uid] || 0) + ':' + (a.mark || ''); }).join(',');
           if (listSig === state._listSig) return;   /* 没变化，保持 DOM 不动 */
           state._listSig = listSig;
@@ -9858,7 +9954,7 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
           var lastSys = state.sysMsgs.length ? state.sysMsgs[state.sysMsgs.length - 1] : null;
           var sysRow = document.createElement('div');
           sysRow.className = 'soc-row' + (state.convUid === state.SYS_UID ? ' on' : '');
-          var sysPreview = lastSys ? (lastSys.sender_name + '：' + lastSys.body) : '管理员通知';
+          var sysPreview = lastSys ? (lastSys.sender_name + '：' + (sysIsRevoked(lastSys) ? '（该通知已撤回）' : lastSys.body)) : '管理员通知';
           sysRow.innerHTML =
             '<span class="soc-ava soc-ava-sys">📢</span>' +
             '<span class="soc-row-main">' +
@@ -10070,16 +10166,25 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
       }
       state.sysMsgs.forEach(function (x) {
         var d = document.createElement('div');
-        d.className = 'soc-msg them';
+        d.className = 'soc-msg them' + (sysIsRevoked(x) ? ' revoked' : '');
+        var bubbleTxt = sysIsRevoked(x)
+          ? '<span class="soc-revoked-text">（该通知已撤回）</span>'
+          : esc(x.body || '');
+        var revokeAct = canRevokeSysMsg(x)
+          ? '<span class="soc-act soc-sys-revoke" data-sysrevoke="' + esc(x.id) + '">撤回</span>'
+          : '';
         d.innerHTML =
-          '<div class="soc-bubble"><b style="color:var(--soc-accent-ink)">' + esc(x.sender_name || '管理员') + '</b><br/>' + esc(x.body || '') + '</div>' +
-          '<div class="soc-msg-meta"><span>' + fmtTime(x.created_at) + '</span>' +
+          '<div class="soc-bubble"><b style="color:var(--soc-accent-ink)">' + esc(x.sender_name || '管理员') + '</b><br/>' + bubbleTxt + '</div>' +
+          '<div class="soc-msg-meta"><span>' + fmtTime(x.created_at) + '</span>' + revokeAct +
           '<span class="soc-act" data-sysid="' + esc(x.id) + '">删除</span></div>';
         box.appendChild(d);
       });
       box.scrollTop = box.scrollHeight;
       box.querySelectorAll('[data-sysid]').forEach(function (el) {
         el.addEventListener('click', function () { delSysMsg(el.getAttribute('data-sysid')); });
+      });
+      box.querySelectorAll('[data-sysrevoke]').forEach(function (el) {
+        el.addEventListener('click', function () { revokeSysMsg(el.getAttribute('data-sysrevoke')); });
       });
       return;
     }
@@ -10225,10 +10330,24 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     }
   }
 
+  /* v56：账号被删/失效强制登出时，停轮询、关站内消息并清掉上一个账号的内存数据，
+     防止删号会话残留（也防止把上一个账号的好友/未读/草稿带给下一位登录者）。 */
+  function onLogout() {
+    stopPolling();
+    try { $('socModal').hidden = true; } catch (e) {}
+    state.friends = {}; state.msgs = []; state.unread = {}; state.sysMsgs = [];
+    state.convUid = ''; state.convName = ''; state.convAvatar = '';
+    state.people = []; state.peopleLoaded = false; state.peopleLoading = false; state.peopleErr = false; state.peopleQuery = '';
+    state.addingP = {}; state._listSig = ''; state._msgSig = '';
+    try { var pin = $('socAddInput'); if (pin) pin.value = ''; var pc = $('socAddClear'); if (pc) pc.hidden = true; } catch (e) {}
+    try { updateBadge(); } catch (e) {}
+  }
+
   /* ========== 对外：给个人主页 / 头像菜单调用 ========== */
   window.__soc = {
     open: openSoc,
     close: closeSoc,
+    onLogout: onLogout,
     me: me,
     esc: esc,
     toast: toast,
