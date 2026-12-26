@@ -3146,6 +3146,10 @@
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   .soc-row-sub.unread { color: var(--soc-accent-ink); font-weight: 600; }
+  /* v55：好友 / 陌生人名字后面的账号状态标记 */
+  .soc-name-tag { font-size: 11px; font-weight: 500; margin-left: 3px; white-space: nowrap; }
+  .soc-name-tag.ban { color: var(--soc-warn, #f5b74a); }
+  .soc-name-tag.del { color: #ff9a9a; }
   .soc-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--soc-accent); flex: 0 0 auto; }
   .soc-dot[hidden] { display: none; }
   .soc-side-foot { padding: 10px; border-top: 1px solid var(--soc-line); display: flex; gap: 6px; }
@@ -9495,6 +9499,24 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     }).catch(function () { toast('删除失败'); });
   }
 
+  /* ========== v55：好友账号状态标记（封号 / 该账户已删除） ========== */
+  function friendMark(rel) {
+    if (!rel) return '';
+    if (rel.status === 'deleted' || rel.deleted) return '（该账户已删除）';
+    if (rel.banned) return '（封号）';
+    return '';
+  }
+  function nameMarkTag(mark) {
+    if (!mark) return '';
+    var cls = mark.indexOf('已删除') >= 0 ? 'del' : 'ban';
+    return '<span class="soc-name-tag ' + cls + '">' + esc(mark) + '</span>';
+  }
+  function refreshConvHeadMark() {
+    if (!state.convUid || state.convUid === state.SYS_UID) return;
+    var hn = $('socHeadName');
+    if (hn) hn.textContent = state.convName + friendMark(state.friends[state.convUid]);
+  }
+
   /* ========== 好友：拉列表 ========== */
   function loadFriends(cb) {
     var c = sb(), m = me();
@@ -9512,7 +9534,7 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
           var isMine = (r.uid === m.uid);       /* 我发出的 */
           var other = isMine ? r.fid : r.uid;   /* 对方 uid */
           if (!other || other === m.uid) return;
-          var rank = function (s) { return s === 'friend' ? 2 : (s === 'pending' ? 1 : 0); };
+          var rank = function (s) { return (s === 'friend' || s === 'deleted') ? 2 : (s === 'pending' ? 1 : 0); };
           if (isMine && r.status === 'pending') {
             /* 我发出的申请：对方还没同意 —— 只在没有别的记录时记为 outgoing */
             if (!merged[other]) merged[other] = { uid: other, status: 'outgoing', created_at: r.created_at };
@@ -9528,41 +9550,75 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
           .then(function (u) {
             var users = {};
             (u.data || []).forEach(function (x) { users[x.uid] = x; });
-            state.friends = {};
-            ids.forEach(function (fid) {
-              var r = merged[fid], u2 = users[fid] || { uid: fid, name: fid.slice(0, 6), avatar: '' };
-              state.friends[fid] = {
-                uid: fid, name: u2.name, avatar: u2.avatar || '',
-                email: u2.email || '', status: r.status, created_at: r.created_at
-              };
-            });
-            if (cb) cb();
+            var buildWithBans = function (banMap) {
+              state.friends = {};
+              ids.forEach(function (fid) {
+                var r = merged[fid], u2 = users[fid] || { uid: fid, name: fid.slice(0, 6), avatar: '' };
+                state.friends[fid] = {
+                  uid: fid, name: u2.name, avatar: u2.avatar || '',
+                  email: u2.email || '', status: r.status, created_at: r.created_at,
+                  deleted: r.status === 'deleted', banned: !!(banMap && banMap[fid])
+                };
+              });
+              refreshConvHeadMark();
+              if (cb) cb();
+            };
+            /* 封禁状态读公开 bans 表：仅未过期的封禁算「封号」（定期封到期自动消失） */
+            c.from('bans').select('uid,expires_at').in('uid', ids).then(function (b) {
+              var bm = {}, now = Date.now();
+              ((b && b.data) || []).forEach(function (x) {
+                if (!x || !x.uid) return;
+                var exp = x.expires_at ? (Date.parse(x.expires_at) || 0) : 0;
+                if (!exp || exp > now) bm[x.uid] = true;
+              });
+              buildWithBans(bm);
+            }).catch(function () { buildWithBans({}); });
           }).catch(function () { if (cb) cb(); });
       }).catch(function () { if (cb) cb(); });
   }
 
   /* ========== v53 加好友：先拉全站人员，上面搜索框即时筛 ========== */
   function loadPeople(cb) {
-    var c = sb(), m = me();
+    var c = sb(), m = me(), ub = window.__supabase;
     if (!c || !m.uid) { state.people = []; state.peopleLoaded = false; state.peopleLoading = false; if (cb) cb(); return; }
     if (state.peopleLoading) { if (cb) cb(); return; }
     state.peopleLoading = true;
     state.peopleErr = false;
-    c.from('site_users').select('uid,name,avatar,email,last_seen')
-      .order('last_seen', { ascending: false })
-      .then(function (res) {
-        if (res && res.error) { state.peopleLoading = false; state.peopleErr = true; if (cb) cb(); return; }
-        var rows = ((res && res.data) || []).filter(function (x) { return x && x.uid && x.uid !== m.uid; });
-        rows.sort(function (a, b) {
-          var ta = a.last_seen || '', tb = b.last_seen || '';
-          return ta < tb ? 1 : (ta > tb ? -1 : 0);
-        });
-        state.people = rows;
-        state.peopleLoaded = true;
-        state.peopleLoading = false;
-        state.peopleErr = false;
-        if (cb) cb();
-      }).catch(function () { state.peopleLoading = false; state.peopleErr = true; if (cb) cb(); });
+    var useRows = function (rows) {
+      rows = (rows || []).filter(function (x) { return x && x.uid && x.uid !== m.uid; });
+      rows.sort(function (a, b) {
+        var ta = a.last_seen || '', tb = b.last_seen || '';
+        return ta < tb ? 1 : (ta > tb ? -1 : 0);
+      });
+      state.people = rows;
+      state.peopleLoaded = true;
+      state.peopleLoading = false;
+      state.peopleErr = false;
+      if (cb) cb();
+    };
+    var failPeople = function () { state.peopleLoading = false; state.peopleErr = true; if (cb) cb(); };
+    var fallback = function () {
+      c.from('site_users').select('uid,name,avatar,email,last_seen')
+        .order('last_seen', { ascending: false })
+        .then(function (res) {
+          if (res && res.error) { failPeople(); return; }
+          useRows(res && res.data);
+        }).catch(failPeople);
+    };
+    /* v55：全员名单改由 admin 函数的 people 动作下发（来自 Auth 权威名单，已删号自动不在内，
+       并附 banned 标记）。函数还没部署新版或网络失败时回退旧 site_users 读取。 */
+    var tokenP = (ub && ub.accessToken) ? ub.accessToken() : Promise.resolve('');
+    tokenP.then(function (token) {
+      if (!token || !ub.fnBase) return null;
+      return fetch(ub.fnBase(), {
+        method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+        body: JSON.stringify({ action: 'people', token: token }),
+        referrerPolicy: 'no-referrer', credentials: 'omit'
+      }).then(function (r) { return r.json(); });
+    }).then(function (res) {
+      if (res && res.ok && Array.isArray(res.users)) useRows(res.users);
+      else fallback();
+    }).catch(fallback);
   }
 
   /* 点某人名字右侧的「添加」：按表约定 uid=申请人(我)、fid=对方 写一行 pending。
@@ -9776,15 +9832,16 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
               var f = state.friends[other];
               map[other] = {
                 uid: other, name: f ? f.name : (other || '').slice(0, 6),
-                avatar: f ? f.avatar : '', last: x, ts: Date.parse(x.created_at) || 0
+                avatar: f ? f.avatar : '', last: x, ts: Date.parse(x.created_at) || 0,
+                mark: friendMark(f)
               };
             }
           });
           /* 2. 合并好友（即使还没聊过，也能点进去发第一条） */
           Object.keys(state.friends).forEach(function (uid) {
             var f = state.friends[uid];
-            if (f.status !== 'friend' || map[uid]) return;
-            map[uid] = { uid: uid, name: f.name, avatar: f.avatar || '', last: null, ts: 0 };
+            if ((f.status !== 'friend' && f.status !== 'deleted') || map[uid]) return;
+            map[uid] = { uid: uid, name: f.name, avatar: f.avatar || '', last: null, ts: 0, mark: friendMark(f) };
           });
           var arr = Object.keys(map).map(function (k) { return map[k]; });
           arr.sort(function (a, b) { return b.ts - a.ts; });
@@ -9792,7 +9849,7 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
           /* 签名缓存：列表内容没变就不重画（防轮询闪烁）*/
           var listSig = 'chat|' + state.tab + '|' + state.convUid + '|' + sysUnread() + '|' +
             state.sysMsgs.map(function (x) { return x.id; }).join(',') + '|' +
-            arr.map(function (a) { return a.uid + ':' + (a.last ? a.last.id + (a.last.revoked ? 'r' : '') : '') + ':' + (state.unread[a.uid] || 0); }).join(',');
+            arr.map(function (a) { return a.uid + ':' + (a.last ? a.last.id + (a.last.revoked ? 'r' : '') : '') + ':' + (state.unread[a.uid] || 0) + ':' + (a.mark || ''); }).join(',');
           if (listSig === state._listSig) return;   /* 没变化，保持 DOM 不动 */
           state._listSig = listSig;
           box.innerHTML = '';
@@ -9820,9 +9877,9 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
             var row = document.createElement('div');
             row.className = 'soc-row' + (a.uid === state.convUid ? ' on' : '');
             row.innerHTML =
-              '<span class="soc-ava">' + avaHTML(a.name, a.avatar) + '</span>' +
-              '<span class="soc-row-main">' +
-                '<span class="soc-row-name">' + esc(a.name) + '</span>' +
+                '<span class="soc-ava">' + avaHTML(a.name, a.avatar) + '</span>' +
+                '<span class="soc-row-main">' +
+                '<span class="soc-row-name">' + esc(a.name) + nameMarkTag(a.mark) + '</span>' +
                 '<span class="soc-row-sub">' + esc(sub) + '</span>' +
               '</span>' +
               (state.unread[a.uid] ? '<span class="soc-dot"></span>' : '');
@@ -9837,7 +9894,7 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
       var arr = Object.keys(state.friends).map(function (k) { return state.friends[k]; });
       var pending = arr.filter(function (x) { return x.status === 'pending'; });
       var outgoing = arr.filter(function (x) { return x.status === 'outgoing'; });
-      var friends = arr.filter(function (x) { return x.status === 'friend'; });
+      var friends = arr.filter(function (x) { return x.status === 'friend' || x.status === 'deleted'; });
       if (state.tab === 'add') {
         /* v53 加好友面板（抖音式）：上面搜索框，下面先显示所有人员；每行名字右侧是「添加」。
            已是好友 → 已添加；我发出的 → 已发送；对方发来的 → 拒绝/同意；未加 → 可点添加。 */
@@ -9869,7 +9926,7 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
               var sub = '点右侧「添加」加好友';
               var acts = '';
               if (rel && rel.status === 'friend') {
-                sub = '已是好友 · 点击私信';
+                sub = p.banned ? '已是好友 · 当前封号中' : '已是好友 · 点击私信';
                 acts = '<button class="soc-btn tiny added" type="button" disabled>已添加</button>';
               } else if (rel && rel.status === 'outgoing') {
                 sub = '申请已发送 · 等对方同意';
@@ -9881,14 +9938,18 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
               } else if (state.addingP[p.uid]) {
                 sub = '正在发送好友申请…';
                 acts = '<button class="soc-btn tiny primary" type="button" disabled>发送中…</button>';
+              } else if (p.banned) {
+                sub = '该账户当前封号中';
+                acts = '<button class="soc-btn tiny sent" type="button" disabled>已封号</button>';
               } else {
                 acts = '<button class="soc-btn tiny primary soc-person-add" type="button">添加</button>';
               }
+              var pMark = p.banned ? '（封号）' : '';
               var row = document.createElement('div');
               row.className = 'soc-row soc-person-row' + (rel && rel.status === 'friend' ? ' soc-person-friend' : '') + (p.uid === state.convUid ? ' on' : '');
               row.innerHTML =
                 '<span class="soc-ava">' + avaHTML(p.name, p.avatar) + '</span>' +
-                '<span class="soc-row-main"><span class="soc-row-name">' + esc(p.name || '未命名用户') + '</span>' +
+                '<span class="soc-row-main"><span class="soc-row-name">' + esc(p.name || '未命名用户') + nameMarkTag(pMark) + '</span>' +
                 '<span class="soc-row-sub">' + esc(sub) + '</span></span>' +
                 '<span class="soc-row-actions">' + acts + '</span>';
               var bAdd = row.querySelector('.soc-person-add');
@@ -9909,12 +9970,14 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
         if (!friends.length) { box.innerHTML = '<div class="soc-empty">还没有好友<br/>去「加好友」发申请</div>'; }
         else {
           friends.forEach(function (f) {
+            var fm = friendMark(f);
+            var fsub = fm.indexOf('已删除') >= 0 ? '已删除好友 · 仅保留历史私信' : (fm ? '好友 · 当前封号中' : '好友 · 点击私信');
             var row = document.createElement('div');
             row.className = 'soc-row' + (f.uid === state.convUid ? ' on' : '');
             row.innerHTML =
               '<span class="soc-ava">' + avaHTML(f.name, f.avatar) + '</span>' +
-              '<span class="soc-row-main"><span class="soc-row-name">' + esc(f.name) + '</span>' +
-              '<span class="soc-row-sub">好友 · 点击私信</span></span>';
+              '<span class="soc-row-main"><span class="soc-row-name">' + esc(f.name) + nameMarkTag(fm) + '</span>' +
+              '<span class="soc-row-sub">' + esc(fsub) + '</span></span>';
             row.addEventListener('click', function () { openConv(f.uid, f.name, f.avatar); switchTab('chat'); });
             box.appendChild(row);
           });
@@ -9943,7 +10006,7 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     $('socMainHead').hidden = false;
     $('socCompose').hidden = false;
     var dc = $('socDelConv'); if (dc) dc.hidden = false;   /* 普通对话：显示删除对话 */
-    $('socHeadName').textContent = state.convName;
+    $('socHeadName').textContent = state.convName + friendMark(state.friends[uid]);
     $('socHeadAva').innerHTML = avaHTML(state.convName, state.convAvatar);
     loadFriends(function () {
       loadQuota(uid, function () {
