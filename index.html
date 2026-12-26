@@ -3150,6 +3150,31 @@
   .soc-dot[hidden] { display: none; }
   .soc-side-foot { padding: 10px; border-top: 1px solid var(--soc-line); display: flex; gap: 6px; }
   .soc-side-foot input { flex: 1; min-width: 0; }
+  /* v53：加好友改成抖音式 —— 顶部搜索框 + 全员列表 + 名字右侧添加按钮 */
+  .soc-people-search {
+    display: flex; align-items: center; gap: 6px; padding: 10px;
+    border-bottom: 1px solid var(--soc-line);
+  }
+  .soc-people-search[hidden] { display: none; }
+  .soc-people-search input {
+    flex: 1; min-width: 0; width: 100%; padding: 7px 10px;
+    border: 1px solid var(--soc-line); border-radius: 8px;
+    background: rgba(255,255,255,0.05); color: var(--ink, #e9edf4);
+    font-size: 12px; outline: none;
+  }
+  .soc-people-search input:focus { border-color: var(--soc-accent); }
+  .soc-search-clear {
+    flex: 0 0 auto; border: 0; background: transparent; color: var(--soc-dim);
+    font-size: 17px; line-height: 1; cursor: pointer; padding: 2px 4px;
+  }
+  .soc-search-clear:hover { color: var(--ink, #e9edf4); }
+  .soc-search-clear[hidden] { display: none; }
+  .soc-row-actions { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+  .soc-person-row { cursor: default; }
+  .soc-person-row.soc-person-friend { cursor: pointer; }
+  .soc-person-row .soc-btn { flex: 0 0 auto; min-width: 46px; text-align: center; }
+  .soc-btn.added { color: var(--soc-dim); border-color: var(--soc-line); background: transparent; }
+  .soc-btn.sent { color: var(--soc-accent-ink); border-color: rgba(45,129,255,.28); background: rgba(45,129,255,.06); }
 
   .soc-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
   .soc-main-head {
@@ -4038,11 +4063,12 @@
         <button class="soc-btn" id="socTabFriends" type="button">好友</button>
         <button class="soc-btn" id="socTabAdd" type="button">加好友</button>
       </div>
-      <div class="soc-list" id="socList"></div>
-      <div class="soc-side-foot" id="socAddFoot" hidden>
-        <input id="socAddInput" placeholder="输入昵称或邮箱" autocomplete="off" />
-        <button class="soc-btn primary" id="socAddBtn" type="button">发申请</button>
+      <!-- v53：搜索框在人员列表上方 -->
+      <div class="soc-people-search" id="socAddFoot" hidden>
+        <input id="socAddInput" type="text" placeholder="搜索昵称或邮箱" autocomplete="off" aria-label="搜索用户" />
+        <button class="soc-search-clear" id="socAddClear" type="button" aria-label="清空搜索" hidden>×</button>
       </div>
+      <div class="soc-list" id="socList"></div>
     </div>
     <div class="soc-main">
       <div class="soc-main-head" id="socMainHead" hidden>
@@ -9349,7 +9375,13 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     sysSeen: 0,              // 本机已读到的最新通知 id（localStorage）
     readMark: {},            // uid -> 我读到的该会话最后一条消息 id（localStorage）
     _listSig: '',            // 列表渲染签名：数据没变就不重画（防闪烁）
-    _msgSig: ''              // 消息渲染签名：数据没变就不重画（防闪烁）
+    _msgSig: '',             // 消息渲染签名：数据没变就不重画（防闪烁）
+    people: [],              // v53：全站已登录用户（加好友页先显示所有人员）
+    peopleLoaded: false,     // 是否已成功拉过全员
+    peopleLoading: false,
+    peopleErr: false,
+    peopleQuery: '',         // 搜索框里的关键字（昵称/邮箱，大小写不敏感）
+    addingP: {}              // uid -> 正在发送好友申请（防重复点「添加」）
   };
   try { state.sysSeen = Number(localStorage.getItem('nk-sys-seen') || 0) || 0; } catch (e) {}
   try { state.readMark = JSON.parse(localStorage.getItem('nk-readmark') || '{}') || {}; } catch (e) { state.readMark = {}; }
@@ -9509,36 +9541,65 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
       }).catch(function () { if (cb) cb(); });
   }
 
-  /* ========== 申请：按昵称/邮箱找人并发好友申请 ========== */
-  function addFriend() {
+  /* ========== v53 加好友：先拉全站人员，上面搜索框即时筛 ========== */
+  function loadPeople(cb) {
     var c = sb(), m = me();
-    var inp = $('socAddInput');
-    var q = (inp ? inp.value : '').trim();
+    if (!c || !m.uid) { state.people = []; state.peopleLoaded = false; state.peopleLoading = false; if (cb) cb(); return; }
+    if (state.peopleLoading) { if (cb) cb(); return; }
+    state.peopleLoading = true;
+    state.peopleErr = false;
+    c.from('site_users').select('uid,name,avatar,email,last_seen')
+      .order('last_seen', { ascending: false })
+      .then(function (res) {
+        if (res && res.error) { state.peopleLoading = false; state.peopleErr = true; if (cb) cb(); return; }
+        var rows = ((res && res.data) || []).filter(function (x) { return x && x.uid && x.uid !== m.uid; });
+        rows.sort(function (a, b) {
+          var ta = a.last_seen || '', tb = b.last_seen || '';
+          return ta < tb ? 1 : (ta > tb ? -1 : 0);
+        });
+        state.people = rows;
+        state.peopleLoaded = true;
+        state.peopleLoading = false;
+        state.peopleErr = false;
+        if (cb) cb();
+      }).catch(function () { state.peopleLoading = false; state.peopleErr = true; if (cb) cb(); });
+  }
+
+  /* 点某人名字右侧的「添加」：按表约定 uid=申请人(我)、fid=对方 写一行 pending。
+     对方 loadFriends 时看到 fid=自己 → pending（请求添加你，可同意/拒绝）；
+     我 loadFriends 时看到 uid=自己 → outgoing（已发送，等对方同意）。同意时 acceptFriend 再写双向 friend。 */
+  function addPerson(uid) {
+    var c = sb(), m = me();
     if (!c || !m.uid) { toast('请先登录'); return; }
-    if (!q) { toast('输入昵称或邮箱'); return; }
-    c.from('site_users').select('uid,name,avatar,email').or('name.ilike.%' + q + '%,email.ilike.%' + q + '%')
-      .limit(10).then(function (res) {
-        var users = res.data || [];
-        if (!users.length) { toast('没找到这个人（对方需先登录过）'); return; }
-        var target = users[0];
-        if (target.uid === m.uid) { toast('不能加自己'); return; }
-        if (state.friends[target.uid] && state.friends[target.uid].status === 'friend') {
-          toast('已经是好友了'); return;
-        }
-        /* 双向写：我这边 pending（等对方同意），对方那边 pending（待处理） */
-        var now = new Date().toISOString();
-        /* v45：只写对方那一条申请（uid=对方, fid=我, pending）。
-           不再给自己写 pending —— 之前自己这边也冒出"待处理申请"，点同意就绕过对方直接成好友。 */
-        c.from('friends').upsert(
-          { uid: target.uid, fid: m.uid, status: 'pending', created_at: now },
-          { onConflict: 'uid,fid' }
-        ).then(function (r2) {
-          if (r2.error) { toast('申请失败：' + r2.error.message); return; }
-          toast('已发送好友申请给「' + target.name + '」，等对方同意');
-          inp.value = '';
-          loadFriends(function () { renderList(); });
-        }).catch(function (e) { toast('申请失败：' + (e.message || e)); });
-      }).catch(function (e) { toast('查找失败：' + (e.message || e)); });
+    var target = null;
+    state.people.forEach(function (p) { if (p.uid === uid) target = p; });
+    if (!target) { toast('没找到这个用户'); return; }
+    if (target.uid === m.uid) { toast('不能加自己'); return; }
+    var rel = state.friends[target.uid];
+    if (rel && rel.status === 'friend') { toast('已经是好友了'); return; }
+    if (rel && rel.status === 'outgoing') { toast('申请已发出，等对方同意'); return; }
+    if (rel && rel.status === 'pending') { toast('对方已想加你，点右侧「同意」'); return; }
+    if (state.addingP[target.uid]) return;
+    state.addingP[target.uid] = true;
+    renderList();
+    var now = new Date().toISOString();
+    c.from('friends').upsert(
+      { uid: m.uid, fid: target.uid, status: 'pending', created_at: now },
+      { onConflict: 'uid,fid' }
+    ).then(function (r2) {
+      state.addingP[target.uid] = false;
+      if (r2 && r2.error) { toast('申请失败：' + r2.error.message); renderList(); return; }
+      toast('已发送好友申请给「' + target.name + '」，等对方同意');
+      if (!state.friends[target.uid]) {
+        state.friends[target.uid] = {
+          uid: target.uid, name: target.name || '', avatar: target.avatar || '',
+          email: target.email || '', status: 'outgoing', created_at: now
+        };
+      } else {
+        state.friends[target.uid].status = 'outgoing';
+      }
+      loadFriends(function () { renderList(); });
+    }).catch(function (e) { state.addingP[target.uid] = false; toast('申请失败：' + (e.message || e)); renderList(); });
   }
 
   /* ========== 处理申请 ========== */
@@ -9778,38 +9839,71 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
       var outgoing = arr.filter(function (x) { return x.status === 'outgoing'; });
       var friends = arr.filter(function (x) { return x.status === 'friend'; });
       if (state.tab === 'add') {
-        /* 加好友面板：待我处理的申请（可同意/拒绝）+ 我发出的（等对方同意）+ 搜索框 */
-        if (!pending.length && !outgoing.length) { box.innerHTML = '<div class="soc-empty">没有待处理的申请<br/>在下方输入昵称或邮箱发申请</div>'; }
-        else {
-          pending.forEach(function (f) {
-            var row = document.createElement('div');
-            row.className = 'soc-row';
-            row.innerHTML =
-              '<span class="soc-ava">' + avaHTML(f.name, f.avatar) + '</span>' +
-              '<span class="soc-row-main"><span class="soc-row-name">' + esc(f.name) + '</span>' +
-              '<span class="soc-row-sub">想加你好友</span></span>' +
-              '<button class="soc-btn tiny soc-reject" type="button">拒绝</button>' +
-              '<button class="soc-btn tiny primary soc-accept" type="button">同意</button>';
-            row.querySelector('.soc-accept').addEventListener('click', function (e) {
-              e.stopPropagation(); acceptFriend(f.uid);
-            });
-            row.querySelector('.soc-reject').addEventListener('click', function (e) {
-              e.stopPropagation(); rejectFriend(f.uid);
-            });
-            box.appendChild(row);
-          });
-          outgoing.forEach(function (f) {
-            var row2 = document.createElement('div');
-            row2.className = 'soc-row';
-            row2.innerHTML =
-              '<span class="soc-ava">' + avaHTML(f.name, f.avatar) + '</span>' +
-              '<span class="soc-row-main"><span class="soc-row-name">' + esc(f.name) + '</span>' +
-              '<span class="soc-row-sub">已发出申请 · 等对方同意</span></span>' +
-              '<span class="soc-wait">…</span>';
-            box.appendChild(row2);
-          });
-        }
+        /* v53 加好友面板（抖音式）：上面搜索框，下面先显示所有人员；每行名字右侧是「添加」。
+           已是好友 → 已添加；我发出的 → 已发送；对方发来的 → 拒绝/同意；未加 → 可点添加。 */
         $('socAddFoot').hidden = false;
+        if (!state.peopleLoaded && state.peopleLoading) {
+          box.innerHTML = '<div class="soc-empty">正在加载所有人员…</div>';
+        } else if (!state.peopleLoaded && state.peopleErr) {
+          box.innerHTML = '<div class="soc-empty">人员列表加载失败<br/><button class="soc-btn tiny primary soc-people-retry" type="button">重新加载</button></div>';
+          var rty = box.querySelector('.soc-people-retry');
+          if (rty) rty.addEventListener('click', function () { loadPeople(function () { if (state.tab === 'add') renderList(); }); renderList(); });
+        } else {
+          var q = (state.peopleQuery || '').trim().toLowerCase();
+          var shown = [];
+          (state.people || []).forEach(function (p) {
+            if (q) {
+              var hay = String(p.name || '').toLowerCase() + ' ' + String(p.email || '').toLowerCase();
+              if (hay.indexOf(q) < 0) return;
+            }
+            shown.push(p);
+          });
+          if (!shown.length) {
+            box.innerHTML = q
+              ? '<div class="soc-empty">没有找到「' + esc(state.peopleQuery.trim()) + '」相关用户<br/>换个昵称或邮箱试试</div>'
+              : '<div class="soc-empty">还没有其他用户<br/>等别人登录后会出现在这里</div>';
+          } else {
+            box.innerHTML = '';
+            shown.forEach(function (p) {
+              var rel = state.friends[p.uid];
+              var sub = '点右侧「添加」加好友';
+              var acts = '';
+              if (rel && rel.status === 'friend') {
+                sub = '已是好友 · 点击私信';
+                acts = '<button class="soc-btn tiny added" type="button" disabled>已添加</button>';
+              } else if (rel && rel.status === 'outgoing') {
+                sub = '申请已发送 · 等对方同意';
+                acts = '<button class="soc-btn tiny sent" type="button" disabled>已发送</button>';
+              } else if (rel && rel.status === 'pending') {
+                sub = '请求添加你';
+                acts = '<button class="soc-btn tiny soc-person-reject" type="button">拒绝</button>' +
+                       '<button class="soc-btn tiny primary soc-person-accept" type="button">同意</button>';
+              } else if (state.addingP[p.uid]) {
+                sub = '正在发送好友申请…';
+                acts = '<button class="soc-btn tiny primary" type="button" disabled>发送中…</button>';
+              } else {
+                acts = '<button class="soc-btn tiny primary soc-person-add" type="button">添加</button>';
+              }
+              var row = document.createElement('div');
+              row.className = 'soc-row soc-person-row' + (rel && rel.status === 'friend' ? ' soc-person-friend' : '') + (p.uid === state.convUid ? ' on' : '');
+              row.innerHTML =
+                '<span class="soc-ava">' + avaHTML(p.name, p.avatar) + '</span>' +
+                '<span class="soc-row-main"><span class="soc-row-name">' + esc(p.name || '未命名用户') + '</span>' +
+                '<span class="soc-row-sub">' + esc(sub) + '</span></span>' +
+                '<span class="soc-row-actions">' + acts + '</span>';
+              var bAdd = row.querySelector('.soc-person-add');
+              if (bAdd) bAdd.addEventListener('click', function (e) { e.stopPropagation(); addPerson(p.uid); });
+              var bAcc = row.querySelector('.soc-person-accept');
+              if (bAcc) bAcc.addEventListener('click', function (e) { e.stopPropagation(); acceptFriend(p.uid); });
+              var bRej = row.querySelector('.soc-person-reject');
+              if (bRej) bRej.addEventListener('click', function (e) { e.stopPropagation(); rejectFriend(p.uid); });
+              if (rel && rel.status === 'friend') {
+                row.addEventListener('click', function () { openConv(p.uid, p.name, p.avatar); switchTab('chat'); });
+              }
+              box.appendChild(row);
+            });
+          }
+        }
       } else {
         $('socAddFoot').hidden = true;
         if (!friends.length) { box.innerHTML = '<div class="soc-empty">还没有好友<br/>去「加好友」发申请</div>'; }
@@ -9834,6 +9928,11 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     $('socTabChat').classList.toggle('on', tab === 'chat');
     $('socTabFriends').classList.toggle('on', tab === 'friends');
     $('socTabAdd').classList.toggle('on', tab === 'add');
+    if (tab === 'add') {
+      var pin = $('socAddInput');
+      if (pin) setTimeout(function () { try { pin.focus(); } catch (e) {} }, 30);
+      loadPeople(function () { if (state.tab === 'add') renderList(); });
+    }
     renderList();
   }
 
@@ -10017,8 +10116,24 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     if ($('socTabChat')) $('socTabChat').addEventListener('click', function () { switchTab('chat'); });
     if ($('socTabFriends')) $('socTabFriends').addEventListener('click', function () { switchTab('friends'); });
     if ($('socTabAdd')) $('socTabAdd').addEventListener('click', function () { switchTab('add'); });
-    if ($('socAddBtn')) $('socAddBtn').addEventListener('click', addFriend);
-    if ($('socAddInput')) $('socAddInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') addFriend(); });
+    /* v53：加好友搜索框 —— 边输边筛全员列表，× 一键清空 */
+    if ($('socAddInput')) {
+      $('socAddInput').addEventListener('input', function () {
+        var pin = $('socAddInput');
+        state.peopleQuery = pin ? (pin.value || '') : '';
+        var pc = $('socAddClear'); if (pc) pc.hidden = !state.peopleQuery;
+        if (state.tab === 'add') renderList();
+      });
+      $('socAddInput').addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') { var pin = $('socAddInput'); if (pin) pin.value = ''; state.peopleQuery = ''; var pc = $('socAddClear'); if (pc) pc.hidden = true; renderList(); }
+      });
+    }
+    if ($('socAddClear')) $('socAddClear').addEventListener('click', function () {
+      var pin = $('socAddInput'); if (pin) { pin.value = ''; pin.focus(); }
+      state.peopleQuery = '';
+      $('socAddClear').hidden = true;
+      renderList();
+    });
     if ($('socSend')) $('socSend').addEventListener('click', function () {
       var inp = $('socInput'), v = (inp.value || '').trim();
       if (!v) return; inp.value = ''; sendMsg('text', v, '', 0);
