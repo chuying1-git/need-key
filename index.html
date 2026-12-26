@@ -9534,7 +9534,7 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
           var isMine = (r.uid === m.uid);       /* 我发出的 */
           var other = isMine ? r.fid : r.uid;   /* 对方 uid */
           if (!other || other === m.uid) return;
-          var rank = function (s) { return (s === 'friend' || s === 'deleted') ? 2 : (s === 'pending' ? 1 : 0); };
+          var rank = function (s) { return s === 'deleted' ? 3 : (s === 'friend' ? 2 : (s === 'pending' ? 1 : 0)); };
           if (isMine && r.status === 'pending') {
             /* 我发出的申请：对方还没同意 —— 只在没有别的记录时记为 outgoing */
             if (!merged[other]) merged[other] = { uid: other, status: 'outgoing', created_at: r.created_at };
