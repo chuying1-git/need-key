@@ -13,7 +13,7 @@
     </style>
 </head>
 <body>
-    <div id="loading">正在加载 3D 渲染引擎与模型...</div>
+    <div id="loading">正在准备 3D 渲染引擎... <span id="percent">0%</span></div>
     <div id="overlay">
         <div style="font-size: 18px; letter-spacing: 0.3em;">LEVEL 0</div>
         <div style="font-size: 10px; color: #9c9480; margin-top: 4px;">HIGH FIDELITY RENDERING (THREE.JS)</div>
@@ -62,7 +62,11 @@
             document.getElementById('canvas-container').appendChild(renderer.domElement);
 
             loader = new GLTFLoader();
-            loader.load('../model/level0_v8.glb, function (gltf) {
+            loader.load(
+                (xhr) => {
+                    const p = Math.round((xhr.loaded / xhr.total) * 100);
+                    document.getElementById("percent").textContent = p + "%";
+                },'../model/level0_v8.glb, function (gltf) {
                 scene.add(gltf.scene);
                 document.getElementById('loading').style.display = 'none';
                 
@@ -149,6 +153,7 @@
     </script>
 </body>
 </html>
+
 
 
 
