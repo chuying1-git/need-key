@@ -1,0 +1,111 @@
+# Level 0「阈界」场景布局记录
+
+## 房间布局
+- 共 **308 个房间**，坐标格式 `[x_lo, y_lo, x_hi, y_hi]`
+- 场景范围：x[-60, 56] y[-85, 82]
+
+## 重排后结构元素分配（各占独立房间，不重叠）
+
+| 元素 | 分配房间 | 房间中心 | 形态（按 wiki 参考图） |
+|---|---|---|---|
+| 红室 | #0 | (-52.0, -76.7) | 局部红室(4面红墙+红天花板+红地板+蘑菇+4红灯)，删掉全场景覆盖物体 |
+| 马尼拉 | #66 | (-51.9, -43.8) | 会议室(墙+桌+灯+地毯);4个门洞(西/东/南/北)旧薄门板已删,全换成Blendkit木门Wood door(缩放0.8624,宽1.19高2.154厚0.361,与门框开囗误差0.000):Manila_WoodDoor_W/E/S/N |
+| 熄灯区 | #81 | (-28.3, -17.0) | 整片无照明(关20盏天花板灯)+地面凹陷+积液池 |
+| 深坑 | #84 | (-7.9, -43.1) | 4x5网格坑(20个,每坑1.6x1.6米,间距3.5米);**真·挖穿地板**(Floor改成非均匀网格792顶点,挖20洞),坑井下延2.5m(WIKI_PitShafts,4壁+黑底,WIKI_PitWall深暗湿反光),不再是平贴灰方块 |
+| 出口墙 | #115 | (37.3, -25.4) | 发光出口墙+门框 |
+| 拱门 | #165 | (-4.1, 29.1) | 整面墙+5窄拱洞(宽0.6米可坐)+宽墙垛(2.7米)+增厚地毯 |
+| 柱厅 | #205 | (4.3, 8) | 密集柱阵(77根,4米间距,x[-16.4,24.4] y[-1.1,23.5],离墙0.7米避门洞,北端y<=23.5避y=29拱门墙)。材质修复(2026-12-20):柱子原用基础版Backrooms Wallpaper(Texture Coordinate Object→Mapping Scale0.25),而普通墙Walls用Backrooms Wallpaper.006(Texture Coordinate.UV→Scale0.5),坐标源和密度都不同→柱子花纹大一倍像被拉伸。此前反复改UV无效因柱子根本不读UV。最终修法:RoomColumns材质槽直接指向.006,与墙共用同一datablock(两者UV均为1单位/米的世界坐标投影,共用后密度必然一致)。备份level0_v8_before_colmat.blend |
+| 拱门房 | 迷宫西边 | (-68, 12) | x[-76.18,-60] y[4.7,19.7],东侧不砌墙/共用迷宫西外墙(不穿模),西墙+南北墙+天花板(Office Ceiling自发光50)+地毯+拱门墙(pale)+厚地毯+2灯;门开在共用墙 y[11.35,12.73] z[0,2.5](门楣到3米),装Blendkit木门"Wood door"替换旧腐烂门 |
+| 真实材质升级(2026-12-20,逃离后室大作化) | 柱厅/红房/拱房 | - | 用户要"真实材质"。把一批纯色假材质升级为真实PBR(复用场景已有贴图库,不新增外部资源):①柱厅柱子材质=墙.006(见柱厅行);②WIKI_RedWallpaper红房墙(12物体)+WIKI_RedWallDamage:深拷贝.006的19节点20连线(墙纸BaseCol/Rough/Height三张真实贴图+污渍节点),Color Ramp亮端染深血红(0.58,0.045,0.032),红墙从纯色块变真实脏污红墙纸;③WIKI_ColumnHallCarpet柱厅地毯:原本无UV,补0.25UV/米平面投影(与主Floor一致)后套真实Carpet材质(albedo+rough+normal三图+潮湿节点);④WIKI_ArchPale拱房墙(ArchRoomArchWall/NE_Arch_Walls):重算0.4UV/米box投影+深拷贝.006染浅米白(0.92,0.90,0.78);⑤WIKI_ThickCarpet拱房厚地毯/NE_Arch_Carpet:重算UV套Carpet。验证_verify_mats.py 7/7 PASS。备份level0_v8_before_colmat.blend/before_redmat.blend。剩余纯色材质:WIKI_PitWall/WIKI_FlickerWall/WIKI_WetCarpet等(多为特殊效果刻意纯色,暂保留) |
+| 全场景货架(已隐藏) | 全场景 | - | StoreShelves/StoreShelvesBoxes/StoreShelvesFrame 是旧的全场景乱散布货架(x[-56,58] y[-79,83]),会穿过所有墙和非欧新增结构 → 已hide_viewport+hide_render(可恢复),与之前处理60盏旧红灯同一类问题 |
+| 贴图规则(重要) | 全场景 | - | 墙纸两材质统一:主墙Walls用Backrooms Wallpaper.006,其余(拱房/非欧变体/过渡走廊等970物体)用基础版Backrooms Wallpaper。**两者现已统一为 Texture Coordinate.UV + Mapping缩放0.5**(2026-12-20修复)。全场墙纸UV统一cube投影 **0.4 UV/米**(按面法线主轴:±Z取xy、±Y取xz、±X取yz)。新增墙体必须按这规则算UV,横竖密度才一致不拉伸。历史坑:基础版原走Object坐标+0.25不读UV,细长物体(如NE_Z7_V3_Cross柱)3米高只铺0.75张图→竖纹被拉伸成纯色块;已把其Vector输入改接UV、scale 0.25→0.5,并把67个过渡走廊0.25密度物体的UV重算到0.4/米。验证_verify_all:697个有几何物体密度全0.4、无遗漏。备份level0_v8_before_uvcoord.blend。背景渲染bg_pillar.png确认柱厅花纹正常无拉伸 |
+| 天花板自发光 | 全场景 | - | 所有天花板自发光50,熄灯区Office Ceiling_Dark自发光0+灰色渐变(黑->深灰0.3) |
+| 墙脚电源插座 | 全迷宫 | - | KP_PowerOutlets:171个美式双孔插座,只在真实存在的墙面上生成(从Walls网格提取538段墙面),z=0.36m,泛黄象牙白;已从旧的按JSON墙段(有悬空)修正 |
+| 墙纸剥落(红室) | 红室#0/#73 | - | RedWallDamage 原铺满全场景(x[-60,60] y[-85,85]) → 按维基"仅红室附近墙纸剥落露血红"裁剪到红室附近(600→296顶点) |
+| 出口闪烁墙 | #115 | - | WIKI_FlickerWall 加了1~240帧不规则闪烁动画(骤暗0.15/骤亮3.5/常态1~1.6),对应维基"发现闪烁的墙壁跃入→Level 1" |
+| 柱厅干燥地毯 | 柱厅#205 | - | WIKI_ColumnHallCarpet: WIKI_DryCarpet(褐米色0.48/0.44/0.31,粗糙0.97,浅绒),对应维基"柱厅地毯绒毛较浅、相对干燥" |
+| 模型真实度细节(第2轮) | 全场景 | - | ①RoomColumns(35根柱,7x5,0.7m宽4m距)补UV(此前唯一漏网的墙纸物体,柱子纯黄花纹拉伸的根因,已按0.4UV/米投影);②KP_ColumnBaseboards:35根柱加踢脚线基座(高0.12m);③KP_FluorescentTubes:428根日光灯管(234灯板x2,KP_TubeGlow自发光6.0,两端暗中间亮);④KP_LightSwitches:103个电灯开关面板(z=1.2m,只在真实墙面);⑤Chair.001(马尼拉房)原本rot(-1.607,1.571)翻倒散架,已摆正与Chair.002面对面,符合维基"八角桌+两把椅子" |
+| 杏仁水(保温壶造型) | 马尼拉房#66 | - | 按用户实物图+Object1维基重做:Manila_AlmondWater = Hydro Flask式保温壶(AW_Steel银色金属瓶身+AW_Label蓝色环带+AW_Cap黑色宽口盖+提环),高0.29m放桌上(z=0.77),替换原0.19m淡绿小药水瓶 |
+| 桌面笔记整理 | 马尼拉房#66 | - | Manila_GuidePapers(6张)+Manila_MEGDocs(5张)从散乱铺开改为整齐叠放两摞,符合维基"桌上留有笔记" |
+| 马尼拉房最终布局+去亮条 | 马尼拉房#66 | - | 按用户提供的维基实拍图:恢复Chair.001为侧翻倒地(z[0.01,0.61],原作就是一把倒椅),Chair.002立姿,Manila_Cabinet保持在桌下(维基"桌下橱柜");删除过亮的KP_FluorescentTubes(428根日光灯管自发光6.0,在用户视图里成一根刺眼白条) |
+| 马尼拉房中间柱子(根治) | 马尼拉房#66 | - | NE_Z68 非欧区域(中心-51.85,-43.75)就是马尼拉房,其V1长墙/V2中心柱/V3短墙都会穿进房间;单纯hide没用(non_euclid.py的set_variant会重新打开)。已在non_euclid.py加EXCLUDE_ZONES={68}并在_scan()跳过,该区域彻底不参与边缘位移(区域数276→275),符合维基"马尼拉房内部静止不变"。再次冒柱子的根治图 ne68_final.png |
+| 倒椅位置对齐维基示意图 | 马尼拉房#66 | - | 按维基俯视示意图,桌子在西南角,立椅在桌北侧,倒椅在桌东侧(center -52.60,-45.30);正俯视验证图 chairpos_ortho.png 与示意图一致(斜视角看似左右颠倒,实为正俯视对位) |
+| 四扇木门打开(门框不动,向外开) | 马尼拉房#66 | - | 最终方案(用户确认:门扇不要带外框,外框留墙上):从干净备份level0_v8_before_dooropen.blend重载,bmesh按连通分量spanX>1.3找出外框(#17全高框+#20底条,92面),分离成两个物体:原物体*_Frame只留外框(留墙上不动),新建*_Panel只留门扇(3358面含把手/锁/凹板/信箱条),绕铰链(base@(-0.69,0,0))朝local -y旋转50°向外开(object rotation无损可逆)。教训:门扇若带上外框(#17)一起转,会与墙上外框形成双层框分家的视觉;外框必须独立留墙。验证 door_final.png。诊断过程中曾误把门扇染成_C0~_C18彩色材质,已恢复Wood door并删除诊断材质。补充:门框上的两个椭圆银色锁扣板(锁定件,连通分量x>0.48 y>0.24 z跨<0.25,每扇2个)属于门框,必须留墙上不跟门扇转;最终固定部分=外框92面+两锁扣板=160面,门扇3290面,验证 door_strike_final.png |
+| 非欧定时器重启(68已排除) | 全场景 | - | 处理门时曾stop非欧,后已start重启:275区域(不含68),边缘位移正常运行,马尼拉房不再冒柱 |
+| 马尼拉房外围环形走廊 | 马尼拉房#66外围 | - | 按维基示意图(房间外一圈走廊,四门通向走道):清理Walls物体中落在房间外扩2~6m环带内的迷宫墙面(共约19+8面),让四扇门外成为连通的环形过道;尤其删掉北门外挡视线那堵墙(x≈-53.3 y≈-39,用户视角看到挡房间的黄墙)。房间自身墙体是独立Manila_Walls物体(96顶点72面)不受影响。备份 level0_v8_before_ring.blend / level0_v8_before_corridor.blend。验证 ring_fixed2.png(用户视角黄墙已消失)/ring_final_top.png(俯视房间墙完整+外围环廊通畅)。教训:处理中途曾从原始备份恢复Walls,把这轮清理撤销了,导致挡墙复现,已重删。之后用户指出"光删了墙没删框架":残留的孤立木柱/门楣属于全局 DoorFrames/Baseboards/Walls 物体(房间自身门框是独立 Manila_DoorFrames,不受影响),按连通分量清理了落在其范围内的分量(DoorFrames删40+32顶点,Baseboards删16+8顶点,Walls再删13+9面)。验证 frame_cleaned3.png(用户视角已干净)。注:Walls里房间边界处北7面南0面是原始备份就有的状态,不代表房间墙缺失 |
+| 撤销环廊清理/恢复被删墙 | 马尼拉房#66外围 | - | 用户指出"空框架是因为你删了墙导致只有框架",要把墙补回:从 level0_v8_before_corridor.blend 恢复 Walls/DoorFrames/Baseboards 的mesh数据块(顶点 Walls 3628→3696, DoorFrames 4488→4584, Baseboards 2104→2144),框架柱之间重新有完整黄墙纸墙。备份 level0_v8_before_wall_restore.blend。教训:库加载物体因重名变 .001,必须用 dt.objects加载后取 .data 赋给场景物体,不能 get(src.name)。验证 wall_restored3.png。注:恢复后当前视点贴墙,是正常的(视点在墙边) |
+| 马尼拉房整体搬迁到东南空地 | 马尼拉房#66 | 原中心(-51.8,-43.7)→新中心(53,-73) | 用户指出房间y面老被墙挡,决定整体搬家。从Walls网格扫描出东南(53,-73)有18x18m无墙空地(离特殊区>45m),用户确认。关键教训:Manila物体有两套定位方式——主体(Floor/Walls/Ceil/DoorFrames/Table等10个)mesh顶点是绝对世界坐标(location是抵消补偿),门/灯/下照灯(26个)靠location定位。若统一改location会拆散房间。正确做法:mesh绝对坐标型平移v.co不动location,局部型/灯改location+=delta(104.8,-29.3)。世界包围盒 x[47.9,58.0] y[-78.1,-68.0],revert重载后位置稳定。验证 final_move_top.png(俯视房间在东南空地四周空旷)/final_move_inside.png(房内灰墙纸木门完好,门后见黄迷宫)。备份 level0_v8_before_move.blend。非欧重启275区域 |
+| 四项补充修改(闪烁材质/墙纸/纸加字) | 多物体 | 见描述 | 用户指出上次只改了Office Ceiling漏了闪烁材质。①Ceiling_Flicker_0~5六个闪烁材质同步灯间距:替换emission/color贴图为spaced版+Mapping Scale 1.0→0.5(共12个节点替换),与Office Ceiling一致。②Wallpaper材质(马尼拉墙纸)Mapping Scale 1.0→2.0,花纹变小更密(用户要求)。③纸上加字:抓https://brcn.backroomswiki.cn/manila-room的"致正在阅读此文的你…马尼拉玛丽基金会帮助信全文+底部网址,生成manila_letter.png(1200x1560微软雅黑),新建Manila_Letter_Paper材质赋给Manila_GuidePapers/Manila_MEGDocs;两纸原本无UV导致贴图不显示,补建UVMap(顶面法线z>0.7映射到整纸,侧/底面映射到角落空白)。验证task4_paper2.png(纸显字)/task4_wall_ceil.png(墙纸变密)。备份level0_v8_before_task4.blend。贴图已pack。注:马尼拉房天花是White concrete texture+9实体灯盘,不含闪烁材质 |
+| 纸内容区分+方向修正 | Manila_GuidePapers/Manila_MEGDocs | - | 用户指出两纸应不同内容且有一张方向错。诊断:两纸斜摆在桌上(主轴-82°/+77°),初次UV按世界轴导致字斜;重做UV按纸自身主轴PCA(顶面顶点投影到长/短边),文字横线平行纸边。但PCA有180°歧义:GuidePapers文字向上方向(-0.39,-0.92)朝西南(倒的),MEGDocs(0.69,0.73)朝东北(正)。修法:内容区分——GuidePapers换"Level 0之悲剧"精选(manila_tragedy.png,标题+5段+玛丽证言+网址,新建Manila_Letter_Tragedy材质),MEGDocs保留帮助信;GuidePapers UV翻转180°(u,v)->(1-u,1-v)使文字方向(0.39,0.92)与MEGDocs一致朝北。验证paper_two_contents.png(两纸方向一致、内容不同)。 |
+| 纸镜像+下层纸露字修正 | Manila_GuidePapers/Manila_MEGDocs | - | 用户截图指出字左右镜像(因UV手性Right×Up=-Z,从上看是镜像)且下层纸边缘露出字。诊断:GuidePapers是6张叠纸、MEGDocs是5张,之前给所有顶面都映射了文字,导致下层纸边露字。彻底重做UV:①只用每叠"最高顶面"(法线z>0.7里z最大那个面)显示文字,其余面(下层纸顶面/侧面/底面)UV映射到贴图左下空白角(0.02,0.02);②正确手性——Up=长边PCA朝北,Right=(Up.y,-Up.x)使Right×Up=+Z,消除镜像。验证paper_final.png(俯视方向正确)/paper_closeup.png(近距离文字正常可读不镜像、下层纸空白)。 | 
+| 天花板灯间距翻倍(灯尺寸不变) | Office Ceiling材质 | Mapping Scale 1.0→0.5 | 用户要求"灯间距变大但不是简单调缩放(会让灯变大)"。诊断:Office Ceiling贴图8×8吊顶格,灯占满格,灯尺寸与间距绑定——调UV缩放会一起变大。解耦方法:①贴图重复率减半(Mapping Scale 1.0→0.5)使间距20m→40m;②重生成emission/color贴图把4个发光方块各缩到1/2并居中,抵消缩放使灯物理尺寸保持约4.6m不变。新贴图ceil_color_spaced.png/ceil_emission_spaced.png已pack进blend。验证ceil_wide.png(广角朝上:灯间距翻倍,灯大小不变)。备份level0_v8_before_ceil.blend(注:马尼拉房天花板White concrete texture+9实体灯盘不受影响) | 
+| 灯尺寸修正+迷宫墙纸缩小 | Office Ceiling/Ceiling_Flicker_0~5 + 全部Backrooms Wallpaper材质 | 见描述 | 用户指出上次"灯间距翻倍"的做法只是把灯缩小了(灯不该变小)。重做:原始贴图4个灯(2x2间距4格),只保留1个灯(间距8格=翻倍)且灯占满格=尺寸不变;从tex_OfficeCeiling003_2K_Color/Emission.png原始图生成ceil_onelamp_color/emission.png,替换所有天花的ceil_*_spaced.png(14节点),并把灯Mapping Scale从0.5恢复1.0(上次误设0.5+灯缩半导致变小)。另外迷宫墙纸花纹缩小更密:全部Backrooms Wallpaper(.003/.004/.005/.006)的映射Scale 0.25→0.5。验证onelamp_verify.png(灯尺寸恢复正常、间距翻倍、墙纸变密)；对比旧ceil_wide.png。备份level0_v8_before_onelamp.blend。贴图已pack。 |
+| 灯座凹槽残留清理(暗块) | Office Ceiling/Ceiling_Flicker_0~5 | - | 用户指出原来没灯的地方仍有暗方块——那是灯座凹槽留在其他贴图通道里。诊断各通道灯格vs普通格:Color差[-56,-27,-26]、Emission差[166,196,196]、Roughness差-110(76 vs 186)、Normal的B通道差+24(255 vs 231)、Metalness无差。之前只改了Color/Emission,Roughness和Normal里的灯座仍在,光照下显形成暗块。修法:从orig_OfficeCeiling003_2K_Roughness/Normal.jpg原始图把3个非保留灯格(3,7)(7,3)(7,7)用普通格(0,0)覆盖→ceil_onelamp_roughness/normal.png,替换所有天花的对应通道(14节点)。验证onelamp_channels.png(暗块消除、格线连贯)。 |
+| 房顶太黑→跟随纹理自发光提亮 | Office Ceiling/Ceiling_Flicker_0~5 | - | 灯间距翻倍后房顶太黑(世界光强度0、EEVEE环境光无效)。试过纯色底光会盖掉原天花板纹理(用户指出"我的天花板纹理呢")。最终方案:emission贴图非灯格=color2贴图×0.3(ceil_emission_texlit30.png),灯格(3,3)保留原发光——自发光跟随纹理本身,格线纹理完全保留且房顶可见。世界光恢复原值、CeilGain恢复原值(1.06,1.0,0.9)。验证ceil_texlit30_final.png(纹理清晰、房顶亮、灯正常)。 |
+| 闪烁材质全白修正 | Ceiling_Flicker_0~5 | - | 用户指出闪烁材质没改:视图全白、灯格反黑。诊断:前一步把texlit30(color×0.3)底光也套到了6个闪烁材质上,但它们Emission Strength高达0.36~9.0,乘底光后过曝全白。修法:①先把6个闪烁材质emission换回纯灯格版ceil_onelamp_emission.png(非灯格黑),全白消除;②再给低系数跟随纹理底光ceil_emission_flicker05.png(color×0.05,灯格保留原发光),既不过曝又让房顶可见、纹理保留。普通Office Ceiling保持texlit30不变。验证flicker05_verify.png(不过曝、灯正常)+GUI视口恢复正常。 | 
+| 补搬椅子(搬家遗漏) | 马尼拉房家具 | - | 用户指出"椅子没动且变化会挡门":椅子叫Chair/Chair.001/Chair.002/Chair.003,不在Manila_*命名下,搬家时漏了,还在旧位置(-52,-45)。关键:椅子是父子结构——Chair(EMPTY)是Chair.001(MESH)的父,Chair.003(EMPTY)是Chair.002(MESH)的父,子物体location是相对父级的局部坐标。第一次误把子物体当独立物体加delta,Chair.001跑到(147,-21)。正确:只移动两个根级父EMPTY Chair/Chair.003 += delta(104.8,-29.3),子物体自动跟随。新位置:Chair(54.4,-76.3)/Chair.001(52.2,-74.6)/Chair.002(51.0,-73.9)/Chair.003(50.6,-72.8),围着桌子(51,-75),四门不挡。验证 chair_fixed_top.png(俯视)/chair_fixed_n.png(北门视角门通畅)。备份 level0_v8_before_chair.blend。非欧重启275区域 |
+| 调整整个Level 0 | 全场景 | - | 见上方各区域条目(迷宫/非欧/特殊区域/材质/道具均已按维基核对) |
+| 过渡熄灯走廊+鬼打墙(本次) | 场景外空地 x[97.8,102.7] y[-70.5,-9.5] | - | 在主迷宫/非欧区之外新建独立长走廊(TRANSITION_ZONE集合,70网格+12灯)。4段递进熄灯:入口常亮60W→部分闪(4.7~60)→多数闪(2~60)→全黑(0~0.8W偶发可漫游),灯energy关键帧CONSTANT+CYCLES突变循环。东墙4组非欧变体NE_Z900~903(V0实墙/V1侧龛/V2凸墙柱/V3窄门),接入边缘位移,"脱离观察"自动切换(实测背对zone900:V0→V2)。各功能区bbox两两重叠=0(柱厅/熄灯/坑/出口/拱房/马尼拉/过渡走廊全分开)。non_euclid.py升级:栅格扩到x[-63,140]含新区、新区(|x|>62)改用ray_cast遮挡(栅格在x~100无墙数据)、进程级单例状态防重复timer、load_post自动启动、EXCLUDE_ZONES={68}保留马尼拉房不冒柱。运行时279区域(276-1马尼拉+4新),auto_load已挂。备份level0_v8_before_noneuclid2.blend。验证tz_crop.png(走廊墙纸/地毯正常)、zone900切换测试 | 
+| 写实化(Kane Pixels风) | 全场景 | - | AgX中高对比+曝光-0.15+EEVEE光追;世界Volume Scatter薄雾density0.0045;地毯关Emission+大尺度潮湿霉斑/湿反光;墙纸大尺度水渍+墙脚0.55m受潮暗边;矿棉板泛黄老化;234盏灯改病态暖白微绿(1.0,0.97,0.80)+老化起伏;KP_Camcorder手持摄像机(22mm+景深+1~250帧晃动) |
+| 马尼拉房维基道具 | #66 | - | Manila_GuidePapers(桌上生存指南+散落笔记)、Manila_Cabinet(桌下物资柜)、Manila_AlmondWater(3瓶杏仁水) |
+
+## 关键材质
+- 荧光灯 Office Ceiling：Mapping Scale 0.7（灯间距拉远）
+- 拱廊墙 WIKI_ArchPale：(0.90,0.88,0.80) 奶白
+- 拱廊地毯 WIKI_ThickCarpet：(0.42,0.38,0.26) 深褐
+- 拱内黄墙 WIKI_ArchInner：(0.48,0.52,0.26)
+
+## 红室（已修正）
+- 原来 RedCeilPanels 等 11 个全场景物体已删除
+- 重建为 #0 房间局部红室（4面墙+红天花板+红地板+蘑菇+4盏红灯）
+- 隐藏了 60 盏散全场景的旧红灯
+
+## 非欧几里得 · 「边缘位移」（已实现 2026-12-05，2026-12-05 扩到整层）
+- 依据 wiki 原文"一旦脱离直接观察，层级空间便会扭曲、延展或自行重构"
+- **整层覆盖**：268 个房间各一个区域（编号 9~276）+ 老演示区 1~8 = 276 区域 / 904 形态物体
+- 每房间最多 4 种互斥形态：
+  - V0 原样（初始态）
+  - V1 隔断劈开房间，只留 1.15m 侧门（180 房间）
+  - V2 房间中央凭空多一根 0.55m 方柱（268 房间）
+  - V3 沿长边内收 1.7m 起通长墙，多出窄夹道（128 房间）
+- **不参与**：拱形房（wiki 写死的稳定锚点）、柱厅（有独立柱子系统）
+- 几何由 `_ne_build_level2.py` 求解：读墙段模型 → 隔断试 9 位置×3 门洞位、柱子试 33 个候选点、
+  夹道试 3 档内收 → 跳过平行墙 <0.4m / 被墙穿过的位置 → 交 Blender 建面
+  - 顶点世界坐标、物体在原点，按面法线主轴写入 **0.4 UV/米** 投影 UV ⇒ 墙纸(UV + Mapping 缩放 0.25)密度与原墙一致，不拉伸
+  - 实测：9 号以后共面 0、穿模 0
+- 运行时 `non_euclid.py`（文本块 + Register）
+  - 每 0.15s 只看离玩家 60m 内的区域；看不见 = FOV 110° + **2D 墙体栅格遮挡**(252×352,50cm) + 80m
+  - 栅格从 `_maze_layout.json` 现场栅格化（44ms）；换掉 scene.ray_cast 后单拍 117~1770ms → 7~9ms
+  - 连续 2 拍看不见才变，每次最多变 3 区域；变过即锁，须重新看到才解锁
+  - 起步全锁：只有你确认看过的空间才会在你背后重排
+- 控制台：`non_euclid_goto_room(164)` / `non_euclid_reset()` / `set_variant(164,"V1")` / `dump_state()` / `set_params(...)`
+- 老演示走廊仍在 x[78,86] y[-56,-22]（1~4 号），柱厅 5~8 号
+- 详见 `README_非欧.md`；平面图 `_shots/ne_plan_2x2.png`
+
+## 备份
+- level0_v8_before_doorpanel.blend（门扇顶点级旋转前，2026-12-06 08:0x；干净原始备份 level0_v8_before_dooropen.blend 用于门分离重载）
+- level0_v8_before_dooropen.blend（马尼拉房四扇门打开前，2026-12-05 21:1x）
+- level0_v8_before_ne68fix.blend（根治马尼拉房非欧柱前，2026-12-05 21:0x）
+- level0_v8_before_chairpos.blend（倒椅位置对齐示意图前，2026-12-05 20:3x）
+- level0_v8_before_pillarfix.blend（删除马尼拉房穿心非欧柱前，2026-12-05 20:0x）
+- level0_v8_before_tubeless.blend（去亮条+恢复倒椅前，2026-12-05 19:5x）
+- level0_v8_before_almond.blend（杏仁水保温壶+桌面整理前，2026-12-05 19:4x）
+- level0_v8_before_uvfix2.blend（柱厅UV修复前，2026-12-05 19:2x）
+- level0_v8_before_wiki_recheck.blend（维基再核对修复前，2026-12-05 19:1x）
+- level0_v8_before_shelfhide.blend（隐藏全场景穿模货架前，2026-12-05 19:0x）
+- level0_v8_before_pitfix.blend（深坑/插座修复前，2026-12-05 18:2x）
+- level0_v8_before_realism.blend（写实化升级前，2026-12-05 17:5x）
+- level0_v8_before_fullne.blend（整层铺非欧之前，2026-12-05 15:5x）
+- level0_v8_before_wiki_complete.blend（补全结构前）
+- level0_v8_before_relayout.blend（重排前）
+
+| 天花板房顶太黑+闪烁修正常复现 | Office Ceiling/Ceiling_Flicker_0~5 | - | 用户选"灯格闪了但房顶太黑"。本轮一度把材质改乱(天花板改单灯格/闪烁action被置空/z错开),已回退到 level0_v8_before_onelamp.blend(4灯格spaced贴图基准)并修复:①6个闪烁材质node_tree.animation_data.action重新绑定(之前被置None导致不闪);②Ceiling_Flicker_1的Emission Color连接被断开,已重连到CeilEmit节点;③闪烁片Ceiling_F00~F05的z还原为0;④房顶提亮:生成跟随纹理底光贴图(非灯格=Color×0.30,灯格保留原发光),Office Ceiling用base30版,6个闪烁材质用flick05版(系数0.05防过曝),替换原ceil_emission_spaced.png并打包进blend。验证:离屏渲染帧1无死黑像素(平均亮度145)+GUI视口帧1→22闪烁真实(1371像素变化)。关键教训:材质节点树动画在离屏render不评估,验证闪烁必须用GUI视口截图对比;Backup before_onelamp.blend |
+
+| 深坑迁入宽敞大厅(2026-12-26) | 新房间 中心(40,60) 30m×30m | - | 用户要求"深坑移到一个宽敞的房间去，坑上面不要有遮盖"，且不能动别处的天花板。做法(基于before_pitroom干净备份重做，先撤掉上一轮"整片删天花板+打补丁"的乱状态)：①移走水渍：删Puddles/WetPatches/WIKI_Puddle/CO2_FogVolume及孤儿材质，Carpet拆掉KP_Damp*潮湿节点(Albedo/Rough直连BSDF)。②从原Floor的8×8m地砖精确减出房间矩形x[25,55]y[45,75]：Floor删20片剩696片，新建PitFloorPatch 13片外圈补片(UV=世界xy×0.25)；天花板Ceiling_F00~F05一个面都不动(房顶仍是原闪烁灯天花板，原AREA灯L_204/205/206/207/223/224/225/226都在房内)；Walls/Baseboards/DoorFrames/插座/开关/RedWall_73按"面心在矩形内或任一顶点在内"清掉(Walls 149面剩2619，Baseboards 85面剩1523，DoorFrames 184面剩3254，KP_LightSwitches 7面，KP_PowerOutlets 18面，RedWall_73_x0/y0 28面)。③新建PitRoom(225面，loc=(40,60,0))：11×11分格，奇数格为5×5=25个3.2m方坑，坑心距5.6m、最外坑到墙2.2m，深3.0m；坑壁+四面外壁=Backrooms Wallpaper.006(UV按法线主轴0.4/米：±Y面取(x,z)、±X面取(y,z))，地面/坑底=Carpet(UV=xy×0.25)；法线全部朝内/朝上(坑壁朝坑内，地面与坑底+Z，无自建天花板面)。④raycast验证：25/25坑心→PitRoom z=-3.0；坑间及边距→PitRoom z=0；向上→Ceiling_F01/F05 z=3.0(原顶)；四面→PitRoom距15m；场外正常。天花板灯材质已还原原始值：Ceiling_Flicker_1 Mapping Scale(0.5,0.5,0.5)、Emission Strength 9.0、Specular IOR Level 0.5(与备份一致；Ceiling_Flicker_0.001同为0.5)。备份：level0_v8_before_pitroom.blend(干净前态)、level0_v8_pit_mess_backup.blend(上一轮乱状态留档) |
+| 天花板灯尺寸还原为原版(2026-12-26) | 全部天花板材质 | - | 用户指出"有些地方的灯还是被缩小了，按原来的那样调回去"。诊断：之前"加大灯间距"的试验把 Ceiling_Flicker_0.001~5 / Office Ceiling / Ceiling_Main_Plain 的 UV 映射 Mapping.Scale 从原版1.0缩到0.5/0.25，并把灯贴图换成缩小的 ceil_color_spaced 与缩灯自发光(_tex_ceil_flick*/_tex_ceil_base10)。本次全部还原为原版：①Mapping.Scale → 1.0(墙污渍内层"映射"0.25不动)；②Image Texture → _shots/orig_OfficeCeiling003_2K_Color.jpg(原版8×8白格+4格大灯盘)，Image Texture.003 → orig_OfficeCeiling003_2K_Emission.jpg(原版4灯自发光)；③自发光强度还原原值 Flicker_0.001=0.54、1=9.0、2=8.1、3=0.36、4=1.62、5=0.72、Office Ceiling=50.0；Ceiling_Main_Plain(后建变体)同用原版贴图/Scale1.0，强度保留9.0。视口实拍 _shots/v_ceil_restored_crop.png 确认大厅顶灯盘恢复成原版大方灯。原版基准即 level0_v8_before_ceil.blend |
+| 天花板贴图缩放对齐原版参考图(2026-12-26) | 全部天花板材质 | - | 用户发来原版参考图 OGLevel0.jpg，要求"把所有那个的天花板弄成跟图片里一样的缩放"。做法：①全部 8 个天花板材质(Ceiling_Flicker_0.001~5、Office Ceiling、Ceiling_Main_Plain)的 Mapping.Scale 统一 1.0→0.5：网格 UV=world×0.25 再×0.5 后贴图每 8m 重复一次，8×8 吊顶格每格 1m，灯盘约 0.88m、灯间距约 4m，达到参考图那种大方格吊顶+成排格栅灯观感；②保留原版 Color 贴图(orig_OfficeCeiling003_2K_Color.jpg，白格+灯盘)；③自发光改用新生成贴图 _shots/ceil_glow_final.png(=原版 Emission 灯盘 + 非灯格的 Color×0.25 底光)，写入时已打包进 blend；④八个材质 Emission Strength 统一 12.0，让吊顶格子跟参考图一样呈暖米白可见而不是黑顶；⑤色/映射其它节点不动。GUI 窗口实拍 _shots/v_ceil_final_inside.png。备份 level0_v8_before_ceil.blend 为改前基准 |
+| 天花板缩放的落盘补充(2026-12-26 15:47) | 天花板发光动画曲线 | - | 重读校验发现：六个 Ceiling_Flicker_* 的 Emission Strength 被动作 fcurve(nodes["Principled BSDF"].inputs[31].default_value)驱动，单改 default 重开文件会被曲线盖回去；已把每条曲线的15个关键帧数值重标定为 10~12（原0.36~9按 10+(old/9)*2），eval@104 分别为 Flicker0.001=10.12、1=12.0、2=10.24、3=10.08、4=11.1、5=12.0；Office Ceiling 无动作、default=12.0 持久。Ceiling_Main_Plain 只是当时会话里未落盘的孤立临时材质(重读后不存在)，实际在用天花板材质=这6个Flicker+Office Ceiling。Mapping.Scale=0.5、发光贴图 ceil_glow_final.png 已落盘重读确认。落盘实拍 _shots/v_ceil_reloaded_final.png：吊顶暖米白大格+成排格栅灯，灯仍在曲线内做轻微明暗起伏。 |
+| 天花板底光调回自然亮度(2026-12-26 15:52) | 全部在用天花板材质 | - | 用户反馈"这不是太亮了吗不真实"。原因：ceil_glow_final.png 的非灯格底光系数0.25×强度10~12使整片吊顶像自发光灯箱一样过曝(实拍吊顶约RGB178,164,117)。改为新发光贴图 _shots/ceil_glow_natural13.png：保留原版 Emission 灯盘发光不动，只把非灯格底光系数0.25降到0.13(吊顶白色247→32)，强度曲线与 default 不动，所以灯依旧亮白、格栅明暗起伏保留，而吊顶变为柔和受光感的暗米黄(实拍约RGB104,91,45，与墙面84,76,15同一明度层次)。Mapping.Scale仍0.5(1米大方格、灯间距4米)。重读存盘确认曲线 eval@104=10.12/12.0/10.24/10.08/11.1/12.0、发光贴图natural13生效；终检实拍 _shots/v_ceil_natural_reloaded.png。 || 天花板改为真实灯光照亮·取消房顶自发光(2026-12-26) | 全部在用天花板材质+全层315盏向上补光 | - | 用户："天花板不要有自发光…只有灯发光…现实中灯一开天花板也亮"。废掉之前给非灯格加底光的自发光方案：①六个 Ceiling_Flicker_* 与 Office Ceiling 的发光贴图全部换回只含灯盘的原版 orig_OfficeCeiling003_2K_Emission.jpg(非灯格为黑，强度曲线/默认值不动)，Mapping.Scale 仍0.5、Color贴图不动；②真正的AREA灯 Geometry/Emission 之外新增315盏持久面光(对象名面光、面光.001~面光.314)，按每盏原点亮的实际位置/形状/尺寸/暖色复制，绕X转180°朝上，能量统一50W、不投影；用 bpy.ops.object.light_add 创建(临时 o.copy() 不会落盘，已弃)，原347盏灯全部保留。重读存盘校验：objects=2064、LIGHT=662=347原灯+315新补光，补光旋转x=3.14且energy=50.0、发光贴图为灯盘原图和曲线未动。GUI重载后实拍 _shots/v_ceil_final50.png：天花板不再自身发亮，只在每盏灯正上方被真实补光打出暖色光斑，纹理/接缝可见；墙面暖黄纸纹、地面米黄仍保持。 |
+| 天花板可见度对齐参考截图·压暗过曝(2026-12-26 16:33) | 全部原灯亮度+315盏向上补光 | - | 用户反馈前版"这不是太亮了吗我要的是真实"，并发来参考截图"按这样的天花板可见度弄"。前版问题：墙地过曝泛白，朝上补光又是6m宽集中在灯下，吊顶出现亮斑与近黑死角。本轮：①全部315盏朝上补光(面光/面光.001~.314)由6m窄灯改为统一10m×10m宽幅面光(RECTANGLE，size=size_y=10)，能量80W；宽灯面把吊顶照成连续柔和的暖灰米色，实测顶面多点RGB约(103~136,94~125,68~96)，砖格/接缝/吸音孔全可见，只在灯盘附近略亮，不再有黑顶；②向下原灯整体压暗：落盘后大部分主灯240W档(前轮备份中曾被复制实验抬到800W，本轮按0.3压回240)，其余小灯按各自基准同步调低；③墙纸实拍约(141,120,58)饱和暖黄，地面约(100~126,84~105,37~54)暗米黄，不再泛白；④灯盘仍只靠原版Emission灯盘贴图发亮，天花板自身不发光、无底光贴图。重载存盘校验：objects2064、LIGHT662=347原灯+315补光；315盏补光全部 energy=80.0 / RECTANGLE / size=size_y=10.0；发光贴图orig_OfficeCeiling003_2K_Emission.jpg且曲线未动。窗实拍 _shots/v_ceil_final_visible.png。 |
+| 灯光调参整轮回退到调前(2026-12-26 16:59) | 天花板发光与原灯功率 | - | 用户要求"退回到没调这个灯光的那会"。已从本轮调参前备份状态回退：①删除本轮新增的全部315盏朝上补光(面光/面光.001~.314)，场景恢复原347盏灯、总对象1749；②347盏原灯功率全部恢复基线档位(取自调参前备份，最小0最大115W；L_002=115、L_205=35.825、ArchRoomLight_12=30、L_100=26.745，347盏无一遗漏/错配)；③七个在用天花板材质(Ceiling_Flicker_0.001~5、Office Ceiling)的Image Texture.003回退为先前自然底光贴图ceil_glow_natural13.png，强度曲线/default与Mapping.Scale=0.5未动；④World背景复原深灰0.05、Strength0，本轮调过的其它场景物体/布局未动。已存回level0_v8.blend并重载核验：objects1749、LIGHT347、补光0、发光贴图natural13。实拍_shots/v_ceil_rollback.png，吊顶回到调前柔和暗暖米黄(约RGB106,93,46)。调参版另存level0_v8_before_rollback_light.blend仅备份不再作为主档。 |
+| 天花板光回退到15:20原版大方灯状态(2026-12-26 17:21) | 仅7个在用天花板材质的发光/映射 | - | 用户发来15:20的_shots/v_ceil_restored_crop.png："改回这时候的天花板的光其他的别改"。本轮只动天花板灯光：①六个Ceiling_Flicker_0.001~5与Office Ceiling的Mapping.Scale由0.5改回[1,1,1]；Image Texture.003由ceil_glow_natural13.png换回原版orig_OfficeCeiling003_2K_Emission.jpg(只灯盘发光、非灯格黑)；Color贴图本来就是原版orig_OfficeCeiling003_2K_Color.jpg未动；②六个闪烁动作Ceiling_Flicker_0.001动作~Ceiling_Flicker_5动作的Emission Strength fcurve 15个关键帧从后调值10~12按逆式old=(new-10)*4.5回退到原值:0.001={9.0,.54,3.15...}、1={9,.9,4.95...}、2={8.1,1.08}、3={9,.36}、4={9,4.95,1.62}、5={9,.72}；共90个co及对应handles还原；Office Ceiling无动画，Emission Strength default=50.0；重载后曲线生效值.54/9/1.08/.36/4.95/9、Office50，持久；③其它一律未动：347盏原灯能量保持上轮回退基线(L_002=115、L_205=35.825)、0盏新增补光、objects1749、World/地面/墙面/家具/材质都未改。存盘重载核验并实拍_shots/v_ceil_target_final.png：吊顶回到15:20原版近黑，只有原版灯盘发亮。回退前备份level0_v8_before_ceillight_restore.blend。 |

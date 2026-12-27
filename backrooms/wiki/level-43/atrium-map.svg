@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 640" role="img" aria-labelledby="title desc">
+  <title id="title">Level 43 中庭</title>
+  <desc id="desc">半八边形玻璃穹顶下的植物花园、杏仁水溪流、砖道、商铺与环形度假套房。</desc>
+  <defs>
+    <linearGradient id="floor" x2="0" y2="1"><stop stop-color="#e4e1c9"/><stop offset="1" stop-color="#b6bea0"/></linearGradient>
+    <linearGradient id="roof" x2="1" y2="1"><stop stop-color="#bad6cc" stop-opacity=".8"/><stop offset=".5" stop-color="#e5e5ce" stop-opacity=".35"/><stop offset="1" stop-color="#85aaa5" stop-opacity=".78"/></linearGradient>
+    <linearGradient id="almond" x2="0" y2="1"><stop stop-color="#b6d7c2"/><stop offset="1" stop-color="#79a99c"/></linearGradient>
+    <pattern id="brick" width="30" height="18" patternUnits="userSpaceOnUse"><rect width="30" height="18" fill="#ae9878"/><path d="M0 .5h30M0 17.5h30M15 .5v8M0 9h30M7 9v8" fill="none" stroke="#806e5b" stroke-width="1.5" opacity=".56"/></pattern>
+    <pattern id="glassgrid" width="72" height="58" patternUnits="userSpaceOnUse"><path d="M0 0h72v58H0zM36 0v58M0 29h72" fill="none" stroke="#6f928d" stroke-width="2" opacity=".55"/></pattern>
+    <filter id="shadow" x="-.2" y="-.2" width="1.4" height="1.5"><feDropShadow dx="0" dy="7" stdDeviation="8" flood-color="#273a34" flood-opacity=".25"/></filter>
+    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".75" numOctaves="2" seed="18"/><feColorMatrix values=".3 0 0 0 .35 .3 0 0 0 .37 .3 0 0 0 .32 0 0 0 .12 0"/></filter>
+  </defs>
+  <rect width="1000" height="640" fill="#52655a"/>
+  <path d="M126 160 242 57h516l116 103v318L758 583H242L126 478z" fill="url(#floor)" stroke="#495950" stroke-width="17"/>
+  <path d="M126 160 242 57h516l116 103v318L758 583H242L126 478z" fill="url(#roof)" stroke="#d5deca" stroke-width="9"/>
+  <path d="M126 160 242 57h516l116 103v318L758 583H242L126 478z" fill="url(#glassgrid)" opacity=".76"/>
+  <g fill="#314e3c" stroke="#6d9065" stroke-width="5">
+    <path d="M196 208q37-81 75 0-10 63-38 69-27-6-37-69zM294 120q40-87 80 0-12 67-40 74-28-7-40-74zM615 119q41-89 82 0-12 68-41 75-29-7-41-75zM739 213q40-84 79 0-11 64-39 71-28-7-40-71zM194 388q39-83 78 0-11 64-39 70-28-6-39-70zM725 397q41-84 81 0-12 66-40 72-29-6-41-72zM305 484q39-84 79 0-12 65-40 71-27-6-39-71zM622 484q39-84 78 0-11 65-39 71-27-6-39-71z"/>
+    <path d="M253 305q34-74 68 0-10 56-34 61-24-5-34-61zM678 302q33-73 66 0-10 56-33 62-23-6-33-62z" fill="#426349"/>
+  </g>
+  <g fill="#93a970" opacity=".9"><circle cx="235" cy="214" r="10"/><circle cx="335" cy="126" r="10"/><circle cx="656" cy="123" r="11"/><circle cx="777" cy="220" r="10"/><circle cx="231" cy="397" r="11"/><circle cx="764" cy="405" r="11"/><circle cx="344" cy="492" r="10"/><circle cx="659" cy="492" r="10"/></g>
+  <g fill="none" stroke="#7e705e" stroke-width="40" opacity=".94">
+    <path d="M175 311h168q60 0 60 63v105M825 311H657q-58 0-58 63v105M491 118v139q0 46-53 46H176M509 118v139q0 46 54 46h263"/>
+    <path d="M344 529v-72q0-43 49-43h213q49 0 49 43v72"/>
+  </g>
+  <g fill="none" stroke="#d5c3a3" stroke-width="3" stroke-dasharray="8 14" opacity=".62">
+    <path d="M175 311h168q60 0 60 63v105M825 311H657q-58 0-58 63v105M491 118v139q0 46-53 46H176M509 118v139q0 46 54 46h263"/>
+  </g>
+  <g filter="url(#shadow)">
+    <ellipse cx="500" cy="323" rx="162" ry="121" fill="#637b5a" stroke="#4e6954" stroke-width="8"/>
+    <ellipse cx="500" cy="316" rx="132" ry="94" fill="#84966d" stroke="#c0b896" stroke-width="6"/>
+    <path d="M378 322q36-40 72 0t72 0 72 0 72 0" fill="none" stroke="#9bc6b3" stroke-width="20" stroke-linecap="round"/>
+    <path d="M387 322q32-17 63 0t64 0 64 0 65 0" fill="none" stroke="#e3ddc3" stroke-width="2" opacity=".8"/>
+    <g fill="#38553b"><circle cx="423" cy="279" r="13"/><circle cx="568" cy="272" r="16"/><circle cx="593" cy="353" r="12"/><circle cx="439" cy="363" r="18"/></g>
+    <g fill="#d9dbc1"><circle cx="417" cy="274" r="3"/><circle cx="561" cy="266" r="3"/><circle cx="588" cy="348" r="3"/></g>
+  </g>
+  <g filter="url(#shadow)">
+    <path d="M345 421h310v135H345z" fill="url(#brick)" stroke="#6d5f51" stroke-width="7"/>
+    <path d="M366 440h69v62h-69zM452 440h69v62h-69zM538 440h94v62h-94z" fill="#65584d" stroke="#d3c2a4" stroke-width="4"/>
+    <path d="M366 510h83v31h-83zM468 510h87v31h-87zM574 510h58v31h-58z" fill="#9d7959" stroke="#d3c2a4" stroke-width="3"/>
+    <path d="M376 449h47m-47 11h47m-47 11h47m-47 11h47m-47 11h47M462 450h47m-47 11h47m-47 11h47m-47 11h47m-47 11h47M548 450h73m-73 11h73m-73 11h73m-73 11h73m-73 11h73" stroke="#8ec4bb" stroke-width="3" opacity=".8"/>
+    <text x="500" y="551" text-anchor="middle" fill="#f0e5ca" font-family="Arial,sans-serif" font-size="11" letter-spacing="2">GIFT SHOP · DINING · LOUNGE</text>
+  </g>
+  <g fill="#e4ddc5" stroke="#7e8978" stroke-width="5" filter="url(#shadow)">
+    <path d="M170 171h134v68H170zM696 169h135v68H696zM167 422h140v68H167zM692 422h140v68H692z"/>
+    <path d="M183 183h108v42H183zM709 181h109v43H709zM181 436h111v39H181zM706 436h112v39H706z" fill="#738d83" stroke="#d3c8a9" stroke-width="3"/>
+    <path d="M165 165h144v16H165zM691 164h145v16H691zM163 416h148v17H163zM688 416h148v17H688z" fill="#697368"/>
+    <g fill="#ded2b7" stroke="none" font-family="Arial,sans-serif" font-size="10" font-weight="700" letter-spacing="1">
+      <text x="237" y="207" text-anchor="middle">SUITES</text><text x="763" y="207" text-anchor="middle">SUITES</text>
+      <text x="237" y="460" text-anchor="middle">SUITES</text><text x="763" y="460" text-anchor="middle">SUITES</text>
+    </g>
+  </g>
+  <g fill="#d0c4a7" stroke="#4e5d4c" stroke-width="3">
+    <rect x="118" y="293" width="66" height="38" rx="3"/><rect x="818" y="293" width="65" height="38" rx="3"/>
+  </g>
+  <g fill="#414b3c" font-family="Arial,sans-serif" font-size="10" font-weight="700" letter-spacing="1">
+    <text x="151" y="317" text-anchor="middle">FOUNTAIN</text><text x="850" y="317" text-anchor="middle">TUNNEL</text>
+  </g>
+  <g fill="#4f6c48" opacity=".8"><ellipse cx="344" cy="282" rx="30" ry="12"/><ellipse cx="655" cy="365" rx="28" ry="11"/><ellipse cx="452" cy="165" rx="22" ry="10"/><ellipse cx="550" cy="472" rx="26" ry="12"/></g>
+  <g fill="none" stroke="#dce9d4" stroke-width="2" opacity=".42"><path d="M430 322q22-9 44 0t44 0 44 0M151 309h21m677-1h21M354 528h38m212 1h43"/></g>
+  <rect width="1000" height="640" filter="url(#grain)" opacity=".25"/>
+  <path d="M0 0h1000v640H0z" fill="none" stroke="#c9c2a9" stroke-width="14" opacity=".5"/>
+</svg>

@@ -1,0 +1,208 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 1192" width="100%" role="img" font-family="system-ui, -apple-system, 'Segoe UI', 'Microsoft YaHei', sans-serif">
+  <title>Gamma 基地详细平面图</title>
+  <desc>M.E.G. Gamma 基地：外围防御、主入口安检、公共部平面、住宅部人造小镇、行政部机房层、地下隧道网与安全地堡。</desc>
+
+  <rect x="0" y="0" width="680" height="1192" fill="#FAF7F0" />
+  <text x="40" y="30" font-size="15" font-weight="500" fill="#2C2C2A">Gamma 基地 · 详细平面图</text>
+  <text x="40" y="49" font-size="11" fill="#5F5E5A">M.E.G. 在 Level 3 的基地。三层楼板 + 地下隧道网。正文点名的区域按原意布点，其余房间与门口为设计补全。</text>
+
+  <line x1="40" y1="64" x2="72" y2="64" stroke="#444441" stroke-width="2.5" />
+  <text x="78" y="68" font-size="10.5" fill="#5F5E5A">砖墙 / 钛质墙体</text>
+  <line x1="184" y1="64" x2="216" y2="64" stroke="#888780" stroke-width="1" stroke-dasharray="5 3" />
+  <text x="222" y="68" font-size="10.5" fill="#5F5E5A">铁丝网与电网</text>
+  <circle cx="356" cy="64" r="4" fill="#A32D2D" />
+  <text x="366" y="68" font-size="10.5" fill="#5F5E5A">狙击位</text>
+  <rect x="448" y="58" width="12" height="12" fill="#EFEADB" stroke="#888780" stroke-width="0.8" />
+  <text x="466" y="68" font-size="10.5" fill="#5F5E5A">街道 / 通道</text>
+  <rect x="528" y="58" width="12" height="12" fill="#D3D1C7" stroke="#444441" stroke-width="0.8" />
+  <text x="546" y="68" font-size="10.5" fill="#5F5E5A">楼梯核</text>
+  <rect x="596" y="58" width="12" height="12" fill="#B4B2A9" stroke="#444441" stroke-width="1.6" />
+  <text x="614" y="68" font-size="10.5" fill="#5F5E5A">电梯</text>
+
+  <rect x="40" y="82" width="548" height="318" rx="8" fill="none" stroke="#888780" stroke-width="1" stroke-dasharray="5 3" />
+  <rect x="58" y="96" width="512" height="290" rx="3" fill="#FAF3E6" stroke="#444441" stroke-width="2.5" />
+
+  <circle cx="48" cy="90" r="4" fill="#A32D2D" />
+  <circle cx="580" cy="90" r="4" fill="#A32D2D" />
+  <circle cx="48" cy="382" r="4" fill="#A32D2D" />
+  <circle cx="580" cy="382" r="4" fill="#A32D2D" />
+  <circle cx="298" cy="94" r="4" fill="#A32D2D" />
+  <circle cx="352" cy="94" r="4" fill="#A32D2D" />
+
+  <rect x="250" y="102" width="180" height="32" fill="#F3EBD8" stroke="#888780" stroke-width="0.8" />
+  <text x="258" y="123" font-size="10.5" fill="#2C2C2A">监控与调度中心</text>
+
+  <rect x="250" y="140" width="180" height="170" fill="#FAEEDA" stroke="#BA7517" stroke-width="1.2" />
+  <text x="340" y="176" font-size="12" font-weight="500" fill="#633806" text-anchor="middle">主中庭</text>
+  <text x="340" y="192" font-size="10" fill="#854F0B" text-anchor="middle">多层挑高 · 商场式</text>
+
+  <!-- 四角：楼梯核（楼层之间只走楼梯） -->
+  <g stroke="#444441" stroke-width="0.6">
+    <rect x="256" y="146" width="22" height="22" fill="#D3D1C7" stroke-width="0.8" />
+    <line x1="259" y1="153" x2="275" y2="153" />
+    <line x1="259" y1="158" x2="275" y2="158" />
+    <line x1="259" y1="163" x2="275" y2="163" />
+    <rect x="402" y="146" width="22" height="22" fill="#D3D1C7" stroke-width="0.8" />
+    <line x1="405" y1="153" x2="421" y2="153" />
+    <line x1="405" y1="158" x2="421" y2="158" />
+    <line x1="405" y1="163" x2="421" y2="163" />
+    <rect x="256" y="282" width="22" height="22" fill="#D3D1C7" stroke-width="0.8" />
+    <line x1="259" y1="289" x2="275" y2="289" />
+    <line x1="259" y1="294" x2="275" y2="294" />
+    <line x1="259" y1="299" x2="275" y2="299" />
+    <rect x="402" y="282" width="22" height="22" fill="#D3D1C7" stroke-width="0.8" />
+    <line x1="405" y1="289" x2="421" y2="289" />
+    <line x1="405" y1="294" x2="421" y2="294" />
+    <line x1="405" y1="299" x2="421" y2="299" />
+  </g>
+  <text x="340" y="250" font-size="9.5" fill="#854F0B" text-anchor="middle">四角为楼梯核 · 上下楼层都靠它</text>
+
+  <!-- 全基地唯一一部电梯：只通 4 / 5 -->
+  <rect x="306" y="202" width="68" height="32" fill="#B4B2A9" stroke="#444441" stroke-width="1.6" />
+  <text x="340" y="214" font-size="9.5" fill="#2C2C2A" text-anchor="middle">电梯</text>
+  <text x="340" y="227" font-size="8.5" fill="#2C2C2A" text-anchor="middle">只此一部 · 通 4 / 5</text>
+
+  <rect x="322" y="262" width="22" height="22" fill="#FCEBEB" stroke="#A32D2D" stroke-width="0.8" />
+  <text x="350" y="277" font-size="9.5" fill="#A32D2D">地堡入口</text>
+
+  <rect x="250" y="318" width="180" height="64" fill="#F3EBD8" stroke="#888780" stroke-width="0.8" />
+  <text x="258" y="343" font-size="10.5" fill="#2C2C2A">检疫 · 登记 · 物资发放</text>
+  <text x="258" y="359" font-size="9.5" fill="#5F5E5A">进门后第一站；前往 Level 11 的</text>
+  <text x="258" y="373" font-size="9.5" fill="#5F5E5A">队伍也在这里集合</text>
+
+  <rect x="68" y="102" width="170" height="94" fill="#F3EBD8" stroke="#888780" stroke-width="0.8" />
+  <text x="78" y="142" font-size="11" fill="#2C2C2A">商铺街 · 西</text>
+  <text x="78" y="158" font-size="9.5" fill="#5F5E5A">M.E.G. 出租的固定铺位</text>
+
+  <rect x="68" y="204" width="170" height="86" fill="none" stroke="#888780" stroke-width="0.8" stroke-dasharray="4 3" />
+  <text x="78" y="240" font-size="11" fill="#2C2C2A">帐篷 · 餐车区</text>
+  <text x="78" y="256" font-size="9.5" fill="#5F5E5A">临时居民的流动摊位</text>
+
+  <rect x="68" y="298" width="80" height="84" fill="#F3EBD8" stroke="#888780" stroke-width="0.8" />
+  <text x="76" y="332" font-size="10.5" fill="#2C2C2A">医疗站</text>
+  <text x="76" y="348" font-size="9.5" fill="#5F5E5A">采血复检</text>
+  <rect x="156" y="298" width="82" height="84" fill="#F3EBD8" stroke="#888780" stroke-width="0.8" />
+  <text x="164" y="332" font-size="10.5" fill="#2C2C2A">储备库</text>
+  <text x="164" y="348" font-size="9.5" fill="#5F5E5A">配给物资</text>
+
+  <rect x="438" y="102" width="122" height="78" fill="#F3EBD8" stroke="#888780" stroke-width="0.8" />
+  <text x="446" y="136" font-size="11" fill="#2C2C2A">商铺街 · 东</text>
+  <text x="446" y="152" font-size="9.5" fill="#5F5E5A">当铺 · 修理 · 杂货</text>
+
+  <rect x="438" y="188" width="122" height="48" fill="#F3EBD8" stroke="#888780" stroke-width="0.8" />
+  <text x="446" y="209" font-size="10.5" fill="#2C2C2A">休闲厅 · 电视室</text>
+  <text x="446" y="225" font-size="9.5" fill="#5F5E5A">免费，随便待</text>
+
+  <rect x="438" y="244" width="122" height="46" fill="#F3EBD8" stroke="#888780" stroke-width="0.8" />
+  <text x="446" y="272" font-size="10.5" fill="#2C2C2A">电子游戏厅</text>
+
+  <rect x="438" y="298" width="122" height="84" fill="#F3EBD8" stroke="#888780" stroke-width="0.8" />
+  <text x="446" y="324" font-size="10.5" fill="#2C2C2A">付费娱乐区</text>
+  <text x="446" y="341" font-size="9.5" fill="#5F5E5A">温泉 · 密室逃脱</text>
+  <text x="446" y="357" font-size="9.5" fill="#5F5E5A">鬼屋</text>
+
+  <rect x="296" y="386" width="84" height="10" fill="#FAF7F0" />
+
+  <rect x="572" y="244" width="80" height="72" fill="#FBEAF0" stroke="#993556" stroke-width="1" />
+  <text x="612" y="266" font-size="9.5" fill="#4B1528" text-anchor="middle">B.N.T.G.</text>
+  <text x="612" y="282" font-size="9.5" fill="#72243E" text-anchor="middle">存储设施</text>
+  <text x="612" y="300" font-size="9" fill="#72243E" text-anchor="middle">当铺 · 博物馆</text>
+  <line x1="570" y1="280" x2="572" y2="280" stroke="#993556" stroke-width="2" />
+
+  <text x="40" y="416" font-size="10.5" fill="#5F5E5A">西墙：采集队出发门（→ 装配线收金属）· 东墙：门内直通 B.N.T.G. 存储设施 · 楼层下方另有隧道网</text>
+
+  <text x="40" y="440" font-size="12" font-weight="500" fill="#2C2C2A">主入口：进门要过四道</text>
+  <rect x="40" y="450" width="140" height="48" rx="4" fill="#FCEBEB" stroke="#A32D2D" stroke-width="0.8" />
+  <text x="50" y="470" font-size="10" fill="#501313">① 百米监控圈</text>
+  <text x="50" y="486" font-size="9.5" fill="#A32D2D">摄像头与传感器，守卫提前就位</text>
+  <rect x="195" y="450" width="140" height="48" rx="4" fill="#FCEBEB" stroke="#A32D2D" stroke-width="0.8" />
+  <text x="205" y="470" font-size="10" fill="#501313">② 守卫指尖采血</text>
+  <text x="205" y="486" font-size="9.5" fill="#A32D2D">查验血液颜色，防窃皮者混入</text>
+  <rect x="350" y="450" width="140" height="48" rx="4" fill="#FCEBEB" stroke="#A32D2D" stroke-width="0.8" />
+  <text x="360" y="470" font-size="10" fill="#501313">③ 金属探测门 + 搜身</text>
+  <text x="360" y="486" font-size="9.5" fill="#A32D2D">武器一律留在门外</text>
+  <rect x="505" y="450" width="135" height="48" rx="4" fill="#FCEBEB" stroke="#A32D2D" stroke-width="0.8" />
+  <text x="515" y="470" font-size="10" fill="#501313">④ 登记 · 领物资</text>
+  <text x="515" y="486" font-size="9.5" fill="#A32D2D">要去 Level 11 的在此报名</text>
+
+  <text x="40" y="524" font-size="12" font-weight="500" fill="#2C2C2A">住宅部（第二层）· 人造小镇</text>
+  <text x="570" y="524" font-size="9.5" fill="#0F6E56" text-anchor="end">▲ 从主中庭四角的楼梯上来</text>
+  <rect x="58" y="536" width="512" height="250" rx="3" fill="#F4FAF6" stroke="#444441" stroke-width="2" />
+  <rect x="68" y="622" width="492" height="18" fill="#EFEADB" stroke="#B4B2A9" stroke-width="0.6" />
+  <rect x="272" y="546" width="16" height="230" fill="#EFEADB" stroke="#B4B2A9" stroke-width="0.6" />
+  <rect x="416" y="546" width="16" height="230" fill="#EFEADB" stroke="#B4B2A9" stroke-width="0.6" />
+  <text x="72" y="636" font-size="9" fill="#888780">主街</text>
+
+  <rect x="68" y="546" width="196" height="68" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8" />
+  <text x="78" y="574" font-size="11" fill="#04342C">酒店式房间</text>
+  <text x="78" y="590" font-size="9.5" fill="#0F6E56">每位居民一间，生活必需品配齐</text>
+
+  <rect x="296" y="546" width="112" height="68" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8" />
+  <text x="304" y="574" font-size="11" fill="#04342C">公寓楼 A</text>
+  <text x="304" y="590" font-size="9.5" fill="#0F6E56">免费入住</text>
+
+  <rect x="440" y="546" width="120" height="68" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8" />
+  <text x="448" y="574" font-size="11" fill="#04342C">公寓楼 B</text>
+  <text x="448" y="590" font-size="9.5" fill="#0F6E56">免费入住</text>
+
+  <rect x="68" y="650" width="196" height="126" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8" />
+  <text x="78" y="672" font-size="11" fill="#04342C">独立住宅区（付费）</text>
+  <rect x="80" y="682" width="30" height="22" fill="#FAF7F0" stroke="#0F6E56" stroke-width="0.6" />
+  <rect x="118" y="682" width="30" height="22" fill="#FAF7F0" stroke="#0F6E56" stroke-width="0.6" />
+  <rect x="156" y="682" width="30" height="22" fill="#FAF7F0" stroke="#0F6E56" stroke-width="0.6" />
+  <rect x="194" y="682" width="30" height="22" fill="#FAF7F0" stroke="#0F6E56" stroke-width="0.6" />
+  <rect x="80" y="712" width="30" height="22" fill="#FAF7F0" stroke="#0F6E56" stroke-width="0.6" />
+  <rect x="118" y="712" width="30" height="22" fill="#FAF7F0" stroke="#0F6E56" stroke-width="0.6" />
+  <rect x="156" y="712" width="30" height="22" fill="#FAF7F0" stroke="#0F6E56" stroke-width="0.6" />
+  <rect x="194" y="712" width="30" height="22" fill="#FAF7F0" stroke="#0F6E56" stroke-width="0.6" />
+  <text x="80" y="756" font-size="9" fill="#0F6E56">更接近前厅的居住体验</text>
+
+  <rect x="296" y="650" width="112" height="56" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8" />
+  <text x="304" y="674" font-size="10.5" fill="#04342C">教堂</text>
+  <text x="304" y="690" font-size="9" fill="#0F6E56">宗教场所</text>
+  <rect x="296" y="714" width="112" height="62" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8" />
+  <text x="304" y="738" font-size="10.5" fill="#04342C">清真寺</text>
+  <text x="304" y="754" font-size="9" fill="#0F6E56">宗教场所</text>
+
+  <rect x="440" y="650" width="120" height="56" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8" />
+  <text x="448" y="674" font-size="10.5" fill="#04342C">社区中心</text>
+  <text x="448" y="690" font-size="9" fill="#0F6E56">街头运动 · 互助团体</text>
+  <rect x="440" y="714" width="120" height="62" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8" />
+  <text x="448" y="738" font-size="10.5" fill="#04342C">图书馆</text>
+  <text x="448" y="754" font-size="9" fill="#0F6E56">研究查阅 + 休闲阅读</text>
+
+  <text x="356" y="808" font-size="10" fill="#0F6E56" text-anchor="middle">▲ 住宅部还有一座美孚加油站的仿建（前厅场所仿制品之一）</text>
+
+  <text x="40" y="840" font-size="12" font-weight="500" fill="#2C2C2A">行政部（最顶层）· 只对 M.E.G. 在册人员开放</text>
+  <rect x="150" y="852" width="340" height="140" rx="3" fill="#F8F7FE" stroke="#444441" stroke-width="2" />
+  <rect x="160" y="862" width="108" height="54" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8" />
+  <text x="168" y="886" font-size="10.5" fill="#26215C">领导层办公室</text>
+  <text x="168" y="902" font-size="9" fill="#534AB7">基地领导 · 副监督者</text>
+  <rect x="160" y="926" width="108" height="56" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8" />
+  <text x="168" y="952" font-size="10.5" fill="#26215C">会议室</text>
+  <rect x="278" y="862" width="102" height="120" fill="#EEEDFE" stroke="#534AB7" stroke-width="1.2" />
+  <text x="286" y="912" font-size="10.5" fill="#26215C">数据库机房</text>
+  <text x="286" y="928" font-size="9" fill="#534AB7">后门 · 后邮 · 后驱</text>
+  <text x="286" y="943" font-size="9" fill="#534AB7">全后室的论坛与云服务</text>
+  <rect x="390" y="862" width="90" height="54" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8" />
+  <text x="398" y="886" font-size="10.5" fill="#26215C">服务器机房 A</text>
+  <rect x="390" y="926" width="90" height="56" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8" />
+  <text x="398" y="952" font-size="10.5" fill="#26215C">服务器机房 B</text>
+  <text x="320" y="1008" font-size="10" fill="#534AB7" text-anchor="middle">⇧ 从主中庭四角的楼梯往上 · 楼梯口验证件（全基地没有第二部电梯）</text>
+
+  <text x="40" y="1044" font-size="12" font-weight="500" fill="#2C2C2A">地下：隧道网与安全地堡</text>
+  <rect x="58" y="1056" width="512" height="26" fill="#E4E1D6" stroke="#888780" stroke-width="1" stroke-dasharray="6 3" />
+  <text x="70" y="1074" font-size="10.5" fill="#2C2C2A">主隧道（规模庞大，贯穿整个基地下方）</text>
+
+  <line x1="146" y1="1082" x2="146" y2="1102" stroke="#888780" stroke-width="1.5" />
+  <text x="40" y="1118" font-size="9.5" fill="#5F5E5A">⇧ 公共部装卸区</text>
+  <line x1="365" y1="1082" x2="365" y2="1102" stroke="#A32D2D" stroke-width="1.5" />
+  <line x1="504" y1="1082" x2="504" y2="1102" stroke="#888780" stroke-width="1.5" />
+  <text x="470" y="1118" font-size="9.5" fill="#5F5E5A">⇥ 存储设施</text>
+
+  <rect x="290" y="1102" width="150" height="54" rx="4" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1" />
+  <text x="365" y="1124" font-size="10.5" fill="#501313" text-anchor="middle">安全地堡</text>
+  <text x="365" y="1141" font-size="9.5" fill="#A32D2D" text-anchor="middle">方案 D / X：全员撤到这里</text>
+
+  <text x="40" y="1176" font-size="10" fill="#888780">应急：软管沿外围喷射过热液态痛苦气体；支线分别通公共部装卸区、存储设施、西侧采集门。房间布点为设计补全。</text>
+</svg>

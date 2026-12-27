@@ -1,90 +1,56 @@
 <!DOCTYPE html>
 <!--
-  Level 0 · 阈界迷宫 —— 直接加载 level0_v8.blend 导出的 GLB 场景 (Three.js / WebGL)
-  场景/墙纸/地毯/柱子/门框全部来自原 blend; 玩家第一人称漫游
-  电脑: WASD + 鼠标视角(点击锁定) / 方向键   手机: 左摇杆走 + 右半屏拖动转视角 (自动检测)
+  Level 0 · 阈界迷宫 —— 第一人称探索 (源自 level0/_maze_layout.json, 308 房)
+  纯前端 canvas raycasting, 无外部依赖; 数据见 maze-data.js
 -->
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<meta name="theme-color" content="#0b0a09" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Level 0 · 阈界迷宫探索</title>
 <style>
-  :root{ --ink:#e8e2cf; --muted:#9c9480; --amber:#d9b25a; --panel:rgba(18,17,14,.82); }
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  :root{
+    --ink:#e8e2cf; --muted:#9c9480; --amber:#d9b25a; --panel:rgba(18,17,14,.82);
+  }
+  *{box-sizing:border-box}
   html,body{margin:0;height:100%;background:#0b0a09;color:var(--ink);
-    font-family:ui-monospace,"SFMono-Regular",Consolas,"Microsoft YaHei",monospace;overflow:hidden;
-    -webkit-user-select:none;user-select:none;touch-action:none}
+    font-family:ui-monospace,"SFMono-Regular",Consolas,"Microsoft YaHei",monospace;overflow:hidden}
   #wrap{position:fixed;inset:0}
-  #cv{display:block;width:100%;height:100%}
+  canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
   .hud{position:absolute;pointer-events:none;text-shadow:0 2px 6px #000}
-  #top{top:0;left:0;right:0;padding:14px 18px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;
-       padding-top:calc(14px + env(safe-area-inset-top))}
+  #top{top:0;left:0;right:0;padding:14px 18px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
   #title{font-size:14px;letter-spacing:.24em;color:var(--amber)}
   #title small{display:block;font-size:10px;letter-spacing:.12em;color:var(--muted);margin-top:4px}
   #stats{font-size:11px;color:var(--muted);text-align:right;line-height:1.7}
   #stats b{color:var(--ink);font-weight:600}
   #compass{margin-top:6px;font-size:12px;color:var(--amber);letter-spacing:.2em}
-  #cross{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;
-    border:1px solid rgba(232,226,207,.6);border-radius:50%;box-shadow:0 0 6px rgba(0,0,0,.6)}
-  #hint{position:absolute;left:0;right:0;bottom:14px;text-align:center;font-size:12px;color:var(--muted);
-        padding-bottom:env(safe-area-inset-bottom)}
+  #cross{position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;
+    border:1px solid rgba(232,226,207,.55);border-radius:50%}
+  #hint{position:absolute;left:0;right:0;bottom:18px;text-align:center;font-size:12px;color:var(--muted)}
   #hint kbd{display:inline-block;padding:2px 7px;margin:0 2px;border:1px solid #4a4436;border-radius:4px;
     background:#1a1813;color:var(--amber);font-size:11px}
-  #hint .mtip{display:none}
-  body.touch #hint .dtip{display:none}
-  body.touch #hint .mtip{display:inline}
-  #map{position:absolute;right:14px;bottom:46px;width:150px;height:120px;
-    background:rgba(10,9,8,.72);border:1px solid #3a3528;border-radius:6px;opacity:.92}
-  body.touch #map{width:112px;height:90px;right:10px;bottom:calc(160px + env(safe-area-inset-bottom))}
-  #toast{position:absolute;left:50%;top:20%;transform:translateX(-50%);
+  #map{position:absolute;right:16px;bottom:52px;width:190px;height:150px;
+    background:rgba(10,9,8,.72);border:1px solid #3a3528;border-radius:6px}
+  #toast{position:absolute;left:50%;top:22%;transform:translateX(-50%);
     padding:10px 18px;background:var(--panel);border:1px solid #4a4330;border-radius:8px;
-    font-size:13px;letter-spacing:.08em;opacity:0;transition:opacity .5s;white-space:nowrap;z-index:20}
-  #start{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:10;
+    font-size:13px;letter-spacing:.08em;opacity:0;transition:opacity .5s;white-space:nowrap}
+  #start{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
     background:radial-gradient(ellipse at center,rgba(20,18,12,.72),rgba(5,5,4,.96))}
-  .card{max-width:560px;width:min(92vw,560px);padding:34px 40px;text-align:center;background:rgba(16,15,11,.9);
+  .card{max-width:560px;padding:34px 40px;text-align:center;background:rgba(16,15,11,.9);
     border:1px solid #4a4330;border-radius:12px;box-shadow:0 20px 80px #000}
   .card h1{margin:0 0 6px;font-size:26px;letter-spacing:.3em;color:var(--amber)}
   .card .sub{font-size:11px;letter-spacing:.2em;color:var(--muted);margin-bottom:22px}
   .card p{font-size:13px;line-height:1.9;color:#c9c2ad;margin:10px 0}
-  .card .keys{margin:20px 0;font-size:12px;color:var(--muted);line-height:2}
+  .card .keys{margin:20px 0;font-size:12px;color:var(--muted)}
   .card button{margin-top:14px;padding:12px 40px;font:inherit;font-size:14px;letter-spacing:.18em;
     color:#1a160c;background:var(--amber);border:0;border-radius:6px;cursor:pointer;transition:filter .2s}
   .card button:hover{filter:brightness(1.15)}
   .card a{display:inline-block;margin-top:16px;font-size:11px;color:var(--muted);text-decoration:none}
-  .card .touchnote{display:none;font-size:12px;color:var(--amber);margin-top:12px}
-  body.touch .card .touchnote{display:block}
-  body.touch .card .keys{display:none}
   body.playing #start{display:none}
-  #win{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(5,8,6,.9);z-index:15}
+  #win{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(5,8,6,.9)}
   body.won #win{display:flex}
   #win .card h1{color:#9ad6a0}
-  #load{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:30;background:#0b0a09;
-    font-size:13px;letter-spacing:.2em;color:var(--amber);gap:14px}
-  #bar{width:min(60vw,320px);height:4px;background:#2a261b;border-radius:3px;overflow:hidden}
-  #barFill{height:100%;width:0%;background:var(--amber);transition:width .2s}
-  body.ready #load{display:none}
-  /* ---- 手机摇杆 ---- */
-  #touchUI{display:none;position:absolute;inset:0;z-index:5}
-  body.touch.playing #touchUI{display:block}
-  #stick{position:absolute;width:124px;height:124px;border-radius:50%;
-    background:radial-gradient(circle,rgba(255,255,255,.07),rgba(255,255,255,.02));
-    border:1px solid rgba(217,178,90,.35);touch-action:none;
-    left:calc(18px + env(safe-area-inset-left));bottom:calc(24px + env(safe-area-inset-bottom))}
-  #stickKnob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;
-    background:radial-gradient(circle at 35% 30%,#d9b25a,#8a7334);opacity:.85;
-    box-shadow:0 2px 10px rgba(0,0,0,.6)}
-  #lookZone{position:absolute;inset:0;touch-action:none}
-  #jumpBtn{position:absolute;width:76px;height:76px;border-radius:50%;touch-action:none;
-    background:radial-gradient(circle at 35% 30%,rgba(217,178,90,.55),rgba(120,96,40,.45));
-    border:1px solid rgba(217,178,90,.5);color:#f0e2b8;font-size:22px;
-    display:flex;align-items:center;justify-content:center;
-    right:calc(20px + env(safe-area-inset-right));bottom:calc(30px + env(safe-area-inset-bottom))}
 </style>
-<script type="importmap">
-{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/" } }
-</script>
 </head>
 <body>
 <div id="wrap">
@@ -93,27 +59,21 @@
     <div id="title">LEVEL 0 · 阈界迷宫<small>THE LOBBY — 308 ROOMS</small></div>
     <div id="stats">
       <div>坐标 <b id="pos">—</b> · 房间 <b id="room">—</b></div>
-      <div>已探索 <b id="seen">0</b> / 308 · 步数 <b id="steps">0</b> · <b id="zone"></b></div>
+      <div>已探索 <b id="seen">0</b> / 308 · 步数 <b id="steps">0</b></div>
       <div id="compass">N ↑</div>
     </div>
   </div>
   <div id="cross"></div>
-  <canvas id="map" width="150" height="120"></canvas>
+  <canvas id="map" width="190" height="150"></canvas>
   <div id="toast"></div>
-  <div id="hint"><span class="dtip"><kbd>W A S D</kbd> 移动 · 鼠标转向 · <kbd>Shift</kbd> 疾走 · <kbd>空格</kbd> 跳 · <kbd>M</kbd> 地图</span><span class="mtip">左摇杆移动 · 右半屏拖动转向 · 右下角按钮跳</span></div>
-  <div id="touchUI">
-    <div id="lookZone"></div>
-    <div id="stick"><div id="stickKnob"></div></div>
-    <div id="jumpBtn">跳</div>
-  </div>
+  <div id="hint"><kbd>W A S D</kbd> 移动 · <kbd>← →</kbd> 或鼠标拖动转向 · <kbd>Shift</kbd> 疾走 · <kbd>M</kbd> 地图</div>
   <div id="start">
     <div class="card">
       <h1>阈 界</h1>
       <div class="sub">LEVEL 0 · THE LOBBY</div>
-      <p>潮湿的地毯、发霉的黄色墙纸、嗡嗡作响的荧光灯。<br>这里有 308 个房间，随便走走看看。</p>
-      <p style="color:var(--amber)">红屋、马尼拉档案室、柱厅、拱门厅……<br>角落里藏着些不一样的地方。</p>
-      <div class="keys">点击画面锁定鼠标 · WASD 移动 · 鼠标转向 · Shift 疾走</div>
-      <div class="touchnote">左摇杆移动 · 右半屏拖动转视角</div>
+      <p>潮湿的地毯、发霉的黄色墙纸、嗡嗡作响的荧光灯。<br>这里有 308 个房间，出口藏在迷宫深处。</p>
+      <p style="color:var(--amber)">有些走廊走很久也到不了头，<br>有些门，下一次经过时就不见了。</p>
+      <div class="keys">WASD / 方向键移动　鼠标拖动或 ← → 转向</div>
       <button id="begin">进入迷宫</button><br>
       <a href="./">← 返回主站</a>
     </div>
@@ -127,322 +87,376 @@
       <a href="./">← 返回主站</a>
     </div>
   </div>
-  <div id="load"><div id="loadText">正在载入 Level 0 场景 ……</div><div id="bar"><div id="barFill"></div></div></div>
 </div>
 <script src="./maze-data.js"></script>
 <script>
-window.addEventListener('error',function(e){var l=document.getElementById('loadText');if(l){l.textContent='载入出错: '+(e.message||'unknown');l.style.color='#ff7a6a';}});
-window.addEventListener('unhandledrejection',function(e){var l=document.getElementById('loadText');if(l){l.textContent='载入出错: '+(e.reason&&e.reason.message||e.reason||'reject');l.style.color='#ff7a6a';}});
-</script>
-<script type="module">
-import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/GLTFLoader.js';
+(function(){
+  "use strict";
+  var D = window.MAZE_DATA;
+  if(!D){ document.getElementById('start').querySelector('p').textContent='迷宫数据未载入 (maze-data.js)'; return; }
+  var rooms=D.rooms, walls=D.walls, B=D.bounds; // [x0,x1,y0,y1]
 
-const D = window.MAZE_DATA;
-if(!D){ document.getElementById('loadText').textContent='迷宫数据未载入 (maze-data.js)'; throw new Error('no data'); }
-
-const rooms=D.rooms, walls=D.walls, B=D.bounds;
-const SPECIAL=D.special||[], COLS=D.cols||[], EXIT=D.exit||{x:37.3,y:-25.4,r:2.2};
-const isTouch = ('ontouchstart' in window)||(navigator.maxTouchPoints>0)||
-                (window.matchMedia&&window.matchMedia('(pointer:coarse)').matches);
-if(isTouch) document.body.classList.add('touch');
-const loadText=document.getElementById('loadText'), barFill=document.getElementById('barFill');
-
-function roomAt(x,y){
-  for(let i=0;i<rooms.length;i++){const r=rooms[i];
-    if(x>=r[0]&&x<=r[2]&&y>=r[1]&&y<=r[3]) return i;}
-  return -1;
-}
-function areaAt(x,y){
-  for(let i=0;i<SPECIAL.length;i++){const s=SPECIAL[i];
-    if(x>=s.x0&&x<=s.x1&&y>=s.y0&&y<=s.y1) return i;}
-  return -1;
-}
-
-// 碰撞线段 (含门洞) — 2D, 与 GLB 场景一致 (Blender XY)
-// 数据字段: orient(H水平线:y=coord,x从lo到hi / V垂直线:x=coord,y从lo到hi), doors([[沿轴位置,宽],...])
-const segs=[];
-for(const w of walls){
-  const o=w.orient,c=w.coord,lo=w.lo,hi=w.hi,doors=(w.doors||[]).slice().sort((p,q)=>p[0]-q[0]);
-  let cur=lo;
-  for(const [p,dw] of doors){
-    const a=Math.max(lo,p-dw/2),b=Math.min(hi,p+dw/2);
-    if(b-a<0.2) continue;
-    // H: 水平线 y=c, x 从 cur 到 a → [cur,c,a,c]   V: 垂直线 x=c, y 从 cur 到 a → [c,cur,c,a]
-    if(a>cur+0.02) segs.push(o==='H'?[cur,c,a,c]:[c,cur,c,a]);
-    cur=b;
-  }
-  if(hi>cur+0.02) segs.push(o==='H'?[cur,c,hi,c]:[c,cur,c,hi]);
-}
-function canMove(nx,ny){
-  const rad=0.32;
-  for(const s of segs){
-    const x1=s[0],y1=s[1],x2=s[2],y2=s[3];
-    const dx=x2-x1,dy=y2-y1,L=dx*dx+dy*dy;
-    let t=L?((nx-x1)*dx+(ny-y1)*dy)/L:0; t=Math.max(0,Math.min(1,t));
-    const px=x1+dx*t,py=y1+dy*t;
-    if((nx-px)**2+(ny-py)**2<rad*rad) return false;
-  }
-  for(const cc of COLS){
-    const cx=Math.max(cc[0]-0.35,Math.min(nx,cc[0]+0.35));
-    const cy=Math.max(cc[1]-0.35,Math.min(ny,cc[1]+0.35));
-    if((nx-cx)**2+(ny-cy)**2<rad*rad) return false;
-  }
-  return true;
-}
-
-// ===== Three =====
-const canvas=document.getElementById('cv');
-const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
-renderer.outputColorSpace=THREE.SRGBColorSpace;
-renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=0.62;
-const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x6b6242);
-scene.fog=new THREE.FogExp2(0x88794c,0.024);
-const camera=new THREE.PerspectiveCamera(72,1,0.05,160);
-camera.rotation.order='YXZ';
-scene.add(new THREE.AmbientLight(0xfff3d0,0.28));
-const playerLight=new THREE.PointLight(0xffe9b8,18,16,1.8); scene.add(playerLight);
-
-// 加载 GLB
-const gl=new GLTFLoader();
-gl.load('./model/level0_v8.glb',
-  (g)=>{
-    // glTF 是 Y-up: Blender (x,y,z) -> three (x, z, -y)
-    // 导出时 export_yup=True, 模型整体已经转换好, 直接加入即可
-    const model=g.scene;
-    const maxAniso=renderer.capabilities.getMaxAnisotropy();
-    const seenTex=new Set();
-    model.traverse(o=>{
-      if(!o.isMesh) return;
-      o.frustumCulled=true;
-      const mats=Array.isArray(o.material)?o.material:[o.material];
-      // 隐藏共面天花板(横纹) 和 与地板共面、在WebGL里变黑块的水渍/湿斑
-      if(mats.some(m=>m&&/Ceiling|Office Ceiling|Puddle|WetCarpet|WetPatch/i.test(m.name||''))){
-        o.visible=false;
-      }
-      // 墙/门双面渲染, 避免从侧面看到灰色背面 (天花板已隐藏, 地板不设以免 z-fighting)
-      for(const m of mats){
-        if(m&&/Wall|Door|Carpet|Frame|Wood|Baseboard/i.test(m.name||'')) m.side=THREE.DoubleSide;
-      }
-      const isFloor=/Floor|Carpet/i.test(mats.map(m=>m&&m.name||'').join(' '));
-      for(const m of mats){
-        if(!m) continue;
-        for(const key of ['map','normalMap','roughnessMap','metalnessMap','aoMap','emissiveMap']){
-          const t=m[key];
-          if(t&&!seenTex.has(t)){
-            seenTex.add(t);
-            t.anisotropy=Math.min(8,maxAniso);
-            t.minFilter=THREE.LinearMipmapLinearFilter;
-            t.magFilter=THREE.LinearFilter;
-            t.generateMipmaps=true;
-            t.needsUpdate=true;
-          }
-        }
-        // 地板: 单独复制贴图并按世界尺度平铺, 消除大平面 UV 拉伸放射纹
-        if(isFloor&&m.map){
-          const t=m.map.clone();
-          t.wrapS=t.wrapT=THREE.RepeatWrapping;
-          t.repeat.set(60,85);
-          t.anisotropy=Math.min(8,maxAniso);
-          t.needsUpdate=true;
-          m.map=t;
-        }
-      }
-    });
-    scene.add(model);
-
-    // 自建单一干净天花板: 米黄吸音板色 + 规则发光灯板 (无共面重叠, 不闪不花)
-    const CH=3.0;
-    const ceilTex=(function(){
-      const c=document.createElement('canvas');c.width=c.height=256;
-      const x=c.getContext('2d');
-      x.fillStyle='#b9ab7d';x.fillRect(0,0,256,256);
-      // 轻微斑点纹理, 模拟老旧吸音板
-      for(let i=0;i<2600;i++){
-        const gx=Math.random()*256,gy=Math.random()*256;
-        x.fillStyle='rgba('+(90+Math.random()*60|0)+','+(80+Math.random()*50|0)+','+(45+Math.random()*40|0)+','+(0.03+Math.random()*0.06)+')';
-        x.fillRect(gx,gy,1+Math.random()*2,1+Math.random()*2);
-      }
-      const t=new THREE.CanvasTexture(c);
-      t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(60,85);
-      t.colorSpace=THREE.SRGBColorSpace;
-      return t;
-    })();
-    const ceil=new THREE.Mesh(
-      new THREE.PlaneGeometry(120.4,170.4),
-      new THREE.MeshStandardMaterial({map:ceilTex,roughness:1,side:THREE.DoubleSide})
-    );
-    ceil.rotation.x=Math.PI/2;ceil.position.y=CH;scene.add(ceil);
-    window.LAMP_POS=[];
-    (function(){
-      const pos=[];
-      function add(x,z,w,h){
-        const y=CH-0.06;
-        const a=[x-w/2,y,z-h/2],b=[x+w/2,y,z-h/2],c=[x+w/2,y,z+h/2],d=[x-w/2,y,z+h/2];
-        for(const p of [a,b,c,a,c,d])pos.push(p[0],p[1],p[2]);
-      }
-      for(let gx=-60;gx<60;gx+=2)for(let gy=-85;gy<85;gy+=2){
-        const lit=(((gx/2*73856093)^(gy/2*19349663))>>>0)%100<20;
-        if(lit){ add(gx+1,-(gy+1),1.1,0.55); window.LAMP_POS.push([gx+1,-(gy+1)]); }
-      }
-      const g=new THREE.BufferGeometry();
-      g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
-      g.computeVertexNormals();
-      scene.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xfff4d4,side:THREE.DoubleSide})));
-    })();
-
-
-    barFill.style.width='100%';
-    setTimeout(()=>document.body.classList.add('ready'),150);
-  },
-  (ev)=>{
-    if(ev.lengthComputable){ const pct=Math.round(ev.loaded/ev.total*100); barFill.style.width=pct+'%'; loadText.textContent='正在载入 Level 0 场景 …… '+pct+'%'; }
-  },
-  (err)=>{ loadText.textContent='场景载入失败: '+(err&&err.message||err); loadText.style.color='#ff7a6a'; console.error(err); }
-);
-
-// ===== 玩家 =====
-const startPos=D.start||{x:(rooms[1]||rooms[0])[0],y:(rooms[1]||rooms[0])[1]};
-const P={x:startPos.x,y:startPos.y,a:0,pitch:0,z:0,vz:0};
-window.__P=P; // 便于调试/测试
-let seen=new Uint8Array(rooms.length),steps=0,win=false;
-
-// glTF: blender(x,y,z)->three(x,z,-y). 相机放在玩家身高 1.62
-function syncCam(){
-  const eye=1.62+P.z;
-  camera.position.set(P.x,eye,-P.y);
-  const dx=Math.cos(P.a)*Math.cos(P.pitch);
-  const dz=-Math.sin(P.a)*Math.cos(P.pitch); // -y 方向
-  const dy=Math.sin(P.pitch);
-  camera.lookAt(P.x+dx,eye+dy,-P.y+dz);
-  playerLight.position.set(P.x,2.4,-P.y);
-}
-
-// ===== 输入 =====
-const keys={};
-const keyMap={KeyW:'w',ArrowUp:'w',KeyS:'s',ArrowDown:'s',KeyA:'a',KeyD:'d',
-              ArrowLeft:'left',ArrowRight:'right',ShiftLeft:'shift',ShiftRight:'shift',Space:'jump'};
-function doJump(){
-  if(document.body.classList.contains('playing')&&P.z<=0.001&&P.vz<=0){
-    P.vz=4.6; // 起跳速度 m/s
-  }
-}
-window.addEventListener('keydown',e=>{
-  if(e.code==='KeyM'){const m=document.getElementById('map');m.style.display=(m.style.display==='none'?'block':'none');return;}
-  if(e.code==='Space'){ doJump(); e.preventDefault(); return; }
-  const k=keyMap[e.code]; if(k){keys[k]=true;e.preventDefault();}
-});
-window.addEventListener('keyup',e=>{const k=keyMap[e.code];if(k)keys[k]=false;});
-let dragging=false,lastMx=0,lastMy=0;
-canvas.addEventListener('click',()=>{
-  if(!isTouch && document.body.classList.contains('playing') && document.pointerLockElement!==canvas)
-    canvas.requestPointerLock&&canvas.requestPointerLock();
-});
-canvas.addEventListener('mousedown',e=>{dragging=true;lastMx=e.clientX;lastMy=e.clientY;});
-window.addEventListener('mouseup',()=>{dragging=false;});
-window.addEventListener('mousemove',e=>{
-  if(isTouch)return;
-  if(document.pointerLockElement===canvas){
-    P.a-=e.movementX*0.0022; P.pitch=Math.max(-1.2,Math.min(1.2,P.pitch-e.movementY*0.0022));
-  }else if(dragging){
-    P.a-=(e.clientX-lastMx)*0.004; P.pitch=Math.max(-1.2,Math.min(1.2,P.pitch-(e.clientY-lastMy)*0.003));
-    lastMx=e.clientX;lastMy=e.clientY;
-  }
-});
-const joy={f:0,s:0};
-const stickEl=document.getElementById('stick'),knob=document.getElementById('stickKnob');
-let stickId=null,stickCx=0,stickCy=0,stickR=62;
-function rectC(){const r=stickEl.getBoundingClientRect();stickCx=r.left+r.width/2;stickCy=r.top+r.height/2;stickR=r.width/2;}
-function setKnob(dx,dy){knob.style.transform='translate('+dx+'px,'+dy+'px)';}
-function resetJoy(){joy.f=joy.s=0;setKnob(0,0);stickId=null;}
-stickEl.addEventListener('touchstart',e=>{if(stickId!==null)return;stickId=e.changedTouches[0].identifier;rectC();e.preventDefault();e.stopPropagation();},{passive:false});
-stickEl.addEventListener('touchmove',e=>{e.preventDefault();e.stopPropagation();for(const t of e.changedTouches)if(t.identifier===stickId){let dx=t.clientX-stickCx,dy=t.clientY-stickCy;const len=Math.hypot(dx,dy);if(len>stickR){dx=dx/len*stickR;dy=dy/len*stickR;}setKnob(dx,dy);joy.f=-dy/stickR;joy.s=dx/stickR;}},{passive:false});
-function stickEnd(e){for(const t of e.changedTouches)if(t.identifier===stickId)resetJoy();}
-stickEl.addEventListener('touchend',stickEnd);stickEl.addEventListener('touchcancel',stickEnd);
-document.getElementById('jumpBtn').addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();doJump();},{passive:false});
-const lookZone=document.getElementById('lookZone');
-let lookId=null,lookMx=0,lookMy=0;
-lookZone.addEventListener('touchstart',e=>{if(lookId===null){lookId=e.changedTouches[0].identifier;lookMx=e.changedTouches[0].clientX;lookMy=e.changedTouches[0].clientY;}e.preventDefault();},{passive:false});
-lookZone.addEventListener('touchmove',e=>{for(const t of e.changedTouches)if(t.identifier===lookId){P.a-=(t.clientX-lookMx)*0.005;P.pitch=Math.max(-1.2,Math.min(1.2,P.pitch-(t.clientY-lookMy)*0.003));lookMx=t.clientX;lookMy=t.clientY;}e.preventDefault();},{passive:false});
-function lookEnd(e){for(const t of e.changedTouches)if(t.identifier===lookId)lookId=null;}
-lookZone.addEventListener('touchend',lookEnd);lookZone.addEventListener('touchcancel',lookEnd);
-
-// ===== HUD / 地图 =====
-const mapCv=document.getElementById('map'),mctx=mapCv.getContext('2d');
-function drawMap(){
-  const w=mapCv.width,h=mapCv.height;mctx.fillStyle='#0c0b09';mctx.fillRect(0,0,w,h);
-  const sx=w/(B[1]-B[0]),sy=h/(B[3]-B[2]);
-  // 地图"上北下南": 世界 +y(北) 显示在上方, 所以 Y 翻转
-  const MX=x=>(x-B[0])*sx,MY=y=>h-(y-B[2])*sy;
-  for(let i=0;i<rooms.length;i++){if(!seen[i])continue;const r=rooms[i];mctx.fillStyle='rgba(180,160,90,.14)';mctx.fillRect(MX(r[0]),MY(r[1]),(r[2]-r[0])*sx,(r[3]-r[1])*sy);}
-  for(const s of SPECIAL){mctx.fillStyle='rgba('+s.col[0]+','+s.col[1]+','+s.col[2]+',.35)';mctx.fillRect(MX(s.x0),MY(s.y0),(s.x1-s.x0)*sx,(s.y1-s.y0)*sy);}
-  mctx.strokeStyle='rgba(200,180,110,.5)';mctx.lineWidth=1;mctx.beginPath();
-  for(const s of segs){mctx.moveTo(MX(s[0]),MY(s[1]));mctx.lineTo(MX(s[2]),MY(s[3]));}
-  mctx.stroke();
-  mctx.fillStyle='rgba(230,210,150,.6)';for(const c of COLS)mctx.fillRect(MX(c[0])-1,MY(c[1])-1,2,2);
-  mctx.save();mctx.translate(MX(P.x),MY(P.y));mctx.rotate(P.a);
-  mctx.fillStyle='#ff6b5a';mctx.beginPath();mctx.moveTo(5,0);mctx.lineTo(-3,3);mctx.lineTo(-3,-3);mctx.fill();mctx.restore();
-}
-function updateHUD(ri){
-  document.getElementById('pos').textContent=P.x.toFixed(1)+', '+P.y.toFixed(1);
-  document.getElementById('room').textContent=(ri>=0?'#'+ri:'走廊/墙');
-  let cnt=0;for(let i=0;i<seen.length;i++)cnt+=seen[i];
-  document.getElementById('seen').textContent=cnt;
-  document.getElementById('steps').textContent=steps;
-  const ai=areaAt(P.x,P.y);
-  document.getElementById('zone').textContent=(ai>=0?SPECIAL[ai].name:'');
-  const dirs=['N','NE','E','SE','S','SW','W','NW'];
-  const idx=Math.round(((P.a/(2*Math.PI))%1+1)*8)%8;
-  document.getElementById('compass').textContent=dirs[idx]+' '+(P.a*180/Math.PI|0)+'°';
-}
-function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.style.opacity=1;clearTimeout(toast._t);toast._t=setTimeout(()=>t.style.opacity=0,2400);}
-function triggerWin(){win=true;document.body.classList.add('won');if(document.pointerLockElement)document.exitPointerLock();document.getElementById('winstat').textContent='走过 '+steps+' 步 · 探索 '+Array.prototype.reduce.call(seen,(a,b)=>a+b,0)+' 个房间';}
-function reset(){P.x=startPos.x;P.y=startPos.y;P.a=0;P.pitch=0;seen=new Uint8Array(rooms.length);steps=0;win=false;document.body.classList.remove('won');document.body.classList.add('playing');}
-document.getElementById('begin').addEventListener('click',()=>{document.body.classList.add('playing');toast('你切入了 Level 0 ……');if(!isTouch&&canvas.requestPointerLock)canvas.requestPointerLock();});
-document.getElementById('again').addEventListener('click',reset);
-try{const qs=new URLSearchParams(location.search);
-  if(qs.get('autostart')==='1'){document.body.classList.add('playing');if(qs.has('x'))P.x=parseFloat(qs.get('x'));if(qs.has('y'))P.y=parseFloat(qs.get('y'));if(qs.has('a'))P.a=parseFloat(qs.get('a'));}
-  if(qs.get('touch')==='1')document.body.classList.add('touch');
-}catch(e){}
-
-function resize(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}
-window.addEventListener('resize',resize);window.addEventListener('orientationchange',()=>setTimeout(resize,200));resize();
-
-let last=performance.now();
-function loop(now){
-  requestAnimationFrame(loop);
-  const dt=Math.min(0.05,(now-last)/1000);last=now;
-  if(!win&&document.body.classList.contains('playing')){
-    const spd=(keys.shift?7.5:3.6)*dt;
-    if(keys.left)P.a+=1.9*dt;if(keys.right)P.a-=1.9*dt;
-    let fwd=0,str=0;
-    if(keys.w)fwd+=1;if(keys.s)fwd-=1;if(keys.d)str+=1;if(keys.a)str-=1;
-    if(joy.f||joy.s){fwd=joy.f;str=joy.s;}
-    if(fwd||str){
-      const m=Math.hypot(fwd,str);fwd/=m;str/=m;
-      const dx=(Math.cos(P.a)*fwd-Math.sin(P.a)*str)*spd;
-      const dy=(Math.sin(P.a)*fwd+Math.cos(P.a)*str)*spd;
-      if(canMove(P.x+dx,P.y))P.x+=dx;
-      if(canMove(P.x,P.y+dy))P.y+=dy;
-      steps++;
+  // ---- 把 walls(带门洞) 展开成 2D 线段 [x1,y1,x2,y2] ----
+  var segs=[];
+  for(var i=0;i<walls.length;i++){
+    var w=walls[i], o=w.o, c=w.c, lo=w.l, hi=w.h, doors=w.d||[];
+    doors=doors.slice().sort(function(a,b){return a[0]-b[0]});
+    var cur=lo, pieces=[];
+    for(var j=0;j<doors.length;j++){
+      var p=doors[j][0], dw=doors[j][1], a=p-dw/2, b=p+dw/2;
+      a=Math.max(a,lo); b=Math.min(b,hi);
+      if(b-a<0.3) continue;
+      if(a>cur+0.02) pieces.push([cur,a]);
+      cur=b;
     }
-    const ri=roomAt(P.x,P.y);if(ri>=0)seen[ri]=1;
-    updateHUD(ri);
+    if(hi>cur+0.02) pieces.push([cur,hi]);
+    for(var k=0;k<pieces.length;k++){
+      var s=pieces[k][0], e=pieces[k][1];
+      if(o==='V') segs.push([c,s,c,e]);
+      else        segs.push([s,c,e,c]);
+    }
   }
-  // 跳跃重力: 起跳 -> 抛物 -> 落地
-  if(P.z>0||P.vz>0){
-    P.vz-=12.0*dt;
-    P.z+=P.vz*dt;
-    if(P.z<=0){P.z=0;P.vz=0;}
+
+  // ---- canvas / raycaster ----
+  var cv=document.getElementById('cv'), ctx=cv.getContext('2d',{alpha:false});
+  var mapCv=document.getElementById('map'), mctx=mapCv.getContext('2d');
+  var W=0,H=0, dpr=Math.min(window.devicePixelRatio||1,2);
+  function resize(){
+    W=window.innerWidth; H=window.innerHeight;
+    cv.width=Math.floor(W*dpr); cv.height=Math.floor(H*dpr);
+    cv.style.width=W+'px'; cv.style.height=H+'px';
+    ctx.setTransform(dpr,0,0,dpr,0,0);
   }
-  syncCam();
-  renderer.render(scene,camera);
-  drawMap();
-}
-requestAnimationFrame(loop);
+  window.addEventListener('resize',resize); resize();
+
+  // 起点: 房间1中心
+  var sr=rooms[1]||rooms[0];
+  var P={x:(sr[0]+sr[2])/2, y:(sr[1]+sr[3])/2, a:0};
+  var EXIT={x:37.3,y:-25.4,r:2.2};
+  var seen=new Uint8Array(rooms.length), steps=0, win=false;
+  var FOV=Math.PI/3, MAXD=70;
+  var keys={}, dragging=false, lastMx=0;
+
+  // ---- 哪种房间(找玩家所在房间 index) ----
+  function roomAt(x,y){
+    for(var i=0;i<rooms.length;i++){
+      var r=rooms[i];
+      if(x>=r[0]&&x<=r[2]&&y>=r[1]&&y<=r[3]) return i;
+    }
+    return -1;
+  }
+
+  // ---- ray 与所有线段求最近交点 (DDA 简化: 逐段参数法, 段数约 600, 每条射线遍历) ----
+  function cast(ox,oy,dx,dy){
+    var best=MAXD, hitX=0,hitY=0, horiz=false;
+    for(var i=0;i<segs.length;i++){
+      var s=segs[i], x1=s[0],y1=s[1],x2=s[2],y2=s[3];
+      var ex=x2-x1, ey=y2-y1;
+      var den=dx*ey-dy*ex;
+      if(Math.abs(den)<1e-9) continue;
+      var t=((x1-ox)*ey-(y1-oy)*ex)/den;   // 沿射线
+      var u=((x1-ox)*dy-(y1-oy)*dx)/den;   // 沿线段
+      if(t>0.0001 && t<best && u>=0 && u<=1){
+        best=t; hitX=ox+dx*t; hitY=oy+dy*t;
+        horiz=Math.abs(ey)>Math.abs(ex);
+      }
+    }
+    return {d:best, x:hitX, y:hitY, h:horiz};
+  }
+
+  // ---- 程序化墙纸纹理 (黄底+竖条纹+暗渍) ----
+  var TEX=128, wallTex=document.createElement('canvas'); wallTex.width=wallTex.height=TEX;
+  (function(){
+    var t=wallTex.getContext('2d');
+    t.fillStyle='#b8a86a'; t.fillRect(0,0,TEX,TEX);
+    // 竖向花纹带
+    for(var x=0;x<TEX;x+=16){
+      var g=t.createLinearGradient(x,0,x+16,0);
+      g.addColorStop(0,'rgba(120,104,54,.28)');
+      g.addColorStop(.5,'rgba(224,210,150,.20)');
+      g.addColorStop(1,'rgba(120,104,54,.28)');
+      t.fillStyle=g; t.fillRect(x,0,16,TEX);
+      t.strokeStyle='rgba(90,78,40,.5)'; t.lineWidth=1;
+      t.beginPath(); t.moveTo(x,0); t.lineTo(x,TEX); t.stroke();
+    }
+    // 横向接缝 + 随机污渍
+    t.strokeStyle='rgba(80,68,34,.35)';
+    t.beginPath(); t.moveTo(0,TEX/2); t.lineTo(TEX,TEX/2); t.stroke();
+    var sd=1337;
+    function rnd(){ sd=(sd*1103515245+12345)&0x7fffffff; return sd/0x7fffffff; }
+    for(var i=0;i<40;i++){
+      t.fillStyle='rgba('+(70+rnd()*30|0)+','+(60+rnd()*24|0)+',30,'+(0.03+rnd()*0.07)+')';
+      t.beginPath(); t.ellipse(rnd()*TEX,rnd()*TEX,4+rnd()*14,6+rnd()*22,0,0,6.28); t.fill();
+    }
+  })();
+  var texData=wallTex.getContext('2d').getImageData(0,0,TEX,TEX).data;
+
+  // ---- 地毯纹理 (褐色潮湿斑点) ----
+  var TS=64, carpetTex=document.createElement('canvas'); carpetTex.width=carpetTex.height=TS;
+  (function(){
+    var t=carpetTex.getContext('2d');
+    t.fillStyle='#6b5c3c'; t.fillRect(0,0,TS,TS);
+    var sd=991; function rnd(){sd=(sd*1103515245+12345)&0x7fffffff;return sd/0x7fffffff;}
+    for(var i=0;i<500;i++){
+      var v=rnd();
+      t.fillStyle='rgba('+(40+v*70|0)+','+(34+v*58|0)+','+(20+v*40|0)+','+(0.1+rnd()*0.3)+')';
+      t.fillRect(rnd()*TS,rnd()*TS,1+rnd()*3,1+rnd()*3);
+    }
+  })();
+  var carpetData=carpetTex.getContext('2d').getImageData(0,0,TS,TS).data;
+
+  // 离屏缓冲: 逐行地板/天花板透视
+  var fcBuf=document.createElement('canvas'), fcCtx=fcBuf.getContext('2d'), fcImg=null;
+  function ensureFC(){
+    if(fcBuf.width!==W||fcBuf.height!==H){
+      fcBuf.width=W; fcBuf.height=H; fcImg=fcCtx.createImageData(W,H);
+    }
+  }
+  function drawFloorCeiling(dirX,dirY,planeX,planeY){
+    ensureFC();
+    var img=fcImg.data, half=(H/2)|0;
+    var rx0=dirX-planeX, ry0=dirY-planeY, rx1=dirX+planeX, ry1=dirY+planeY;
+    var K=half*1.05;
+    for(var y=half+1;y<H;y++){
+      var p=y-half, rowDist=K/p;
+      if(rowDist>MAXD) continue;
+      var stepX=rowDist*(rx1-rx0)/W, stepY=rowDist*(ry1-ry0)/W;
+      var fx=P.x+rowDist*rx0, fy=P.y+rowDist*ry0;
+      var ty=H-1-y;
+      var sh=Math.max(0.22, 1/(1+rowDist*0.045));
+      var sh2=Math.max(0.30, 1/(1+rowDist*0.03));
+      for(var x=0;x<W;x++){
+        var cx=fx-Math.floor(fx), cy=fy-Math.floor(fy);
+        // 地毯
+        var tx=(cx*TS)|0, tyy=(cy*TS)|0, o=(tyy*TS+tx)*4, idx=(y*W+x)*4;
+        img[idx]=carpetData[o]*sh; img[idx+1]=carpetData[o+1]*sh; img[idx+2]=carpetData[o+2]*sh; img[idx+3]=255;
+        // 天花板: 矿棉板网格 + 随机荧光灯板(每 2m 一格, 约 22% 亮)
+        var gx=Math.floor(fx), gy=Math.floor(fy);
+        var gx2=Math.floor(fx/2), gy2=Math.floor(fy/2);
+        var lit=(((gx2*73856093)^(gy2*19349663))>>>0)%100 < 22;
+        var edge=(cx<0.04||cy<0.04);
+        var r,g,b;
+        if(lit && cx>0.18 && cx<0.82 && cy>0.18 && cy<0.82){
+          r=250; g=244; b=214;                       // 灯板(暖白发光)
+        }else if(edge){ r=52; g=48; b=38; }          // 板缝
+        else { r=118; g=108; b=82; }                 // 矿棉板
+        var idx2=(ty*W+x)*4;
+        img[idx2]=Math.min(255,r*sh2); img[idx2+1]=Math.min(255,g*sh2); img[idx2+2]=Math.min(255,b*sh2); img[idx2+3]=255;
+        fx+=stepX; fy+=stepY;
+      }
+    }
+    fcCtx.putImageData(fcImg,0,0);
+    ctx.drawImage(fcBuf,0,0,W,H);
+  }
+
+  // 地面色 (潮湿地毯)
+  function floorShade(dist){ return Math.max(18, Math.floor(120/(1+dist*0.14))); }
+
+  function columnStripe(col){
+    // 取墙纹理某一列, 返回 [r,g,b]
+    var tx=((col%TEX)+TEX)%TEX;
+    var o=tx*4; // 取中间行
+    return [texData[o],texData[o+1],texData[o+2]];
+  }
+
+  var N=180; // 射线数 = 水平分辨率列
+  function render(){
+    var columns=new Float32Array(N), side=new Uint8Array(N), hx=new Float32Array(N), hy=new Float32Array(N);
+    var dirX=Math.cos(P.a), dirY=Math.sin(P.a);
+    var planeX=-dirY*Math.tan(FOV/2), planeY=dirX*Math.tan(FOV/2);
+    for(var i=0;i<N;i++){
+      var camX=2*i/N-1;
+      var rx=dirX+planeX*camX, ry=dirY+planeY*camX;
+      var c=cast(P.x,P.y,rx,ry);
+      // 消除鱼眼: 垂直距离
+      var perp=c.d*Math.cos(camX*Math.atan(Math.tan(FOV/2)));
+      columns[i]=Math.max(0.05,perp); side[i]=c.h?1:0; hx[i]=c.x; hy[i]=c.y;
+    }
+    // 天花板 / 地面 (透视纹理 + 荧光灯板)
+    var half=H/2;
+    drawFloorCeiling(dirX,dirY,planeX,planeY);
+    // 墙
+    var colW=W/N+1;
+    for(var i=0;i<N;i++){
+      var d=columns[i], hh=Math.floor(half/d*1.05);
+      var y0=Math.floor(half-hh);
+      // 纹理列: 由命中点沿墙的距离决定
+      var wallX=side[i]? hx[i] : hy[i];
+      wallX-=Math.floor(wallX);
+      var texX=Math.floor(wallX*TEX);
+      var rgb=columnStripe(texX);
+      var shade=Math.max(0.18, 1/(1+d*d*0.008)) * (side[i]?0.72:1);
+      var r=Math.floor(rgb[0]*shade), gg=Math.floor(rgb[1]*shade), b=Math.floor(rgb[2]*shade);
+      ctx.fillStyle='rgb('+r+','+gg+','+b+')';
+      ctx.fillRect(Math.floor(i*W/N), y0, colW, hh*2);
+      // 上下暗边(踢脚/顶线)
+      if(hh>8){
+        ctx.fillStyle='rgba(40,32,16,.45)';
+        ctx.fillRect(Math.floor(i*W/N), y0, colW, Math.min(4,hh*0.08));
+        ctx.fillRect(Math.floor(i*W/N), half+hh-Math.min(5,hh*0.1), colW, Math.min(5,hh*0.1));
+      }
+    }
+    // 雾(远处压暗)
+    var fog=ctx.createRadialGradient(W/2,H/2,H*0.15,W/2,H/2,H*0.85);
+    fog.addColorStop(0,'rgba(0,0,0,0)'); fog.addColorStop(1,'rgba(0,0,0,.55)');
+    ctx.fillStyle=fog; ctx.fillRect(0,0,W,H);
+    // 出口墙发光提示(在视野内时)
+    drawExitGlow();
+  }
+
+  function drawExitGlow(){
+    var dx=EXIT.x-P.x, dy=EXIT.y-P.y, dist=Math.hypot(dx,dy);
+    if(dist>28) return;
+    var ang=Math.atan2(dy,dx)-P.a;
+    while(ang>Math.PI)ang-=6.283185; while(ang<-Math.PI)ang+=6.283185;
+    if(Math.abs(ang)>FOV/2) return;
+    var sx=(0.5+ang/FOV)*W;
+    var a=Math.max(0,1-dist/28)*0.5;
+    var g=ctx.createRadialGradient(sx,H/2,0,sx,H/2,H*0.4);
+    g.addColorStop(0,'rgba(150,220,160,'+a+')'); g.addColorStop(1,'rgba(150,220,160,0)');
+    ctx.fillStyle=g; ctx.fillRect(sx-H*0.4,0,H*0.8,H);
+  }
+
+  function drawMap(){
+    var w=mapCv.width,h=mapCv.height;
+    mctx.fillStyle='#0c0b09'; mctx.fillRect(0,0,w,h);
+    var sx=w/(B[1]-B[0]), sy=h/(B[3]-B[2]);
+    function MX(x){return (x-B[0])*sx} function MY(y){return (y-B[2])*sy}
+    // 已探索房间
+    for(var i=0;i<rooms.length;i++){
+      if(!seen[i]) continue;
+      var r=rooms[i];
+      mctx.fillStyle='rgba(180,160,90,.14)';
+      mctx.fillRect(MX(r[0]),MY(r[1]),(r[2]-r[0])*sx,(r[3]-r[1])*sy);
+    }
+    // 墙
+    mctx.strokeStyle='rgba(200,180,110,.55)'; mctx.lineWidth=1; mctx.beginPath();
+    for(var i=0;i<segs.length;i++){
+      var s=segs[i]; mctx.moveTo(MX(s[0]),MY(s[1])); mctx.lineTo(MX(s[2]),MY(s[3]));
+    }
+    mctx.stroke();
+    // 出口
+    mctx.fillStyle='#9ad6a0'; mctx.fillRect(MX(EXIT.x)-2,MY(EXIT.y)-2,4,4);
+    // 玩家
+    mctx.save(); mctx.translate(MX(P.x),MY(P.y)); mctx.rotate(P.a);
+    mctx.fillStyle='#ff6b5a'; mctx.beginPath(); mctx.moveTo(5,0); mctx.lineTo(-3,3); mctx.lineTo(-3,-3); mctx.fill();
+    mctx.restore();
+  }
+
+  // ---- 碰撞: 圆形玩家 vs 线段 ----
+  function canMove(nx,ny){
+    var rad=0.35;
+    for(var i=0;i<segs.length;i++){
+      var s=segs[i],x1=s[0],y1=s[1],x2=s[2],y2=s[3];
+      var dx=x2-x1,dy=y2-y1, L=dx*dx+dy*dy;
+      var t=L? ((nx-x1)*dx+(ny-y1)*dy)/L : 0;
+      t=Math.max(0,Math.min(1,t));
+      var px=x1+dx*t, py=y1+dy*t;
+      if((nx-px)*(nx-px)+(ny-py)*(ny-py) < rad*rad) return false;
+    }
+    return true;
+  }
+
+  var last=performance.now();
+  function loop(now){
+    var dt=Math.min(0.05,(now-last)/1000); last=now;
+    if(!win && document.body.classList.contains('playing')){
+      var spd=(keys.shift?7.5:3.6)*dt;
+      var turn=1.9*dt;
+      if(keys.left) P.a-=turn; if(keys.right) P.a+=turn;
+      var fwd=0, str=0;
+      if(keys.w) fwd+=1; if(keys.s) fwd-=1;
+      if(keys.d) str+=1; if(keys.a) str-=1;
+      if(fwd||str){
+        var m=Math.hypot(fwd,str); fwd/=m; str/=m;
+        var dx=(Math.cos(P.a)*fwd - Math.sin(P.a)*str)*spd;
+        var dy=(Math.sin(P.a)*fwd + Math.cos(P.a)*str)*spd;
+        if(canMove(P.x+dx,P.y)) P.x+=dx;
+        if(canMove(P.x,P.y+dy)) P.y+=dy;
+        steps++;
+      }
+      var ri=roomAt(P.x,P.y);
+      if(ri>=0) seen[ri]=1;
+      // 到出口
+      if(Math.hypot(P.x-EXIT.x,P.y-EXIT.y)<EXIT.r){ triggerWin(); }
+      render();
+      updateHUD(ri);
+    }
+    drawMap();
+    requestAnimationFrame(loop);
+  }
+  function updateHUD(ri){
+    document.getElementById('pos').textContent=P.x.toFixed(1)+', '+P.y.toFixed(1);
+    document.getElementById('room').textContent=(ri>=0?('#'+ri):'走廊/墙');
+    var cnt=0; for(var i=0;i<seen.length;i++)cnt+=seen[i];
+    document.getElementById('seen').textContent=cnt;
+    document.getElementById('steps').textContent=steps;
+    var dirs=['N','NE','E','SE','S','SW','W','NW'];
+    var idx=Math.round(((P.a/(2*Math.PI))%1+1)*8)%8;
+    document.getElementById('compass').textContent=dirs[idx]+' '+(P.a*180/Math.PI|0)+'°';
+  }
+  function toast(msg){
+    var t=document.getElementById('toast'); t.textContent=msg; t.style.opacity=1;
+    clearTimeout(toast._t); toast._t=setTimeout(function(){t.style.opacity=0},2200);
+  }
+  function triggerWin(){
+    win=true; document.body.classList.add('won');
+    document.getElementById('winstat').textContent=
+      '走过 '+steps+' 步 · 探索 '+Array.prototype.reduce.call(seen,function(a,b){return a+b},0)+' 个房间';
+  }
+  function reset(){
+    P.x=(sr[0]+sr[2])/2; P.y=(sr[1]+sr[3])/2; P.a=0;
+    seen=new Uint8Array(rooms.length); steps=0; win=false;
+    document.body.classList.remove('won'); document.body.classList.add('playing');
+  }
+
+  // ---- 输入 ----
+  var keyMap={KeyW:'w',ArrowUp:'w',KeyS:'s',ArrowDown:'s',KeyA:'a',KeyD:'d',
+              ArrowLeft:'left',ArrowRight:'right',ShiftLeft:'shift',ShiftRight:'shift'};
+  window.addEventListener('keydown',function(e){
+    if(e.code==='KeyM'){ var m=document.getElementById('map'); m.style.display=(m.style.display==='none'?'block':'none'); return; }
+    var k=keyMap[e.code]; if(k){ keys[k]=true; e.preventDefault(); }
+  });
+  window.addEventListener('keyup',function(e){ var k=keyMap[e.code]; if(k) keys[k]=false; });
+  cv.addEventListener('mousedown',function(e){ dragging=true; lastMx=e.clientX; });
+  window.addEventListener('mouseup',function(){ dragging=false; });
+  window.addEventListener('mousemove',function(e){
+    if(dragging){ P.a+=(e.clientX-lastMx)*0.004; lastMx=e.clientX; }
+  });
+  // 触摸: 左半屏走, 右半屏转
+  var touchMove=null;
+  cv.addEventListener('touchstart',function(e){
+    var t=e.changedTouches[0];
+    if(t.clientX<window.innerWidth/2) touchMove={x:t.clientX,y:t.clientY};
+    else { dragging=true; lastMx=t.clientX; }
+    e.preventDefault();
+  },{passive:false});
+  cv.addEventListener('touchmove',function(e){
+    var t=e.changedTouches[0];
+    if(touchMove){ P.a+=(t.clientX-touchMove.x)*0.006; touchMove={x:t.clientX,y:t.clientY}; }
+    else if(dragging){ P.a+=(t.clientX-lastMx)*0.004; lastMx=t.clientX; }
+    e.preventDefault();
+  },{passive:false});
+  cv.addEventListener('touchend',function(){touchMove=null;dragging=false;});
+
+  document.getElementById('begin').addEventListener('click',function(){
+    document.body.classList.add('playing'); toast('你切入了 Level 0 ……');
+  });
+  document.getElementById('again').addEventListener('click',reset);
+
+  // 自测: ?autostart=1&x=&y=&a= 直接进入指定位置
+  try{
+    var qs=new URLSearchParams(location.search);
+    if(qs.get('autostart')==='1'){
+      document.body.classList.add('playing');
+      if(qs.has('x')) P.x=parseFloat(qs.get('x'));
+      if(qs.has('y')) P.y=parseFloat(qs.get('y'));
+      if(qs.has('a')) P.a=parseFloat(qs.get('a'));
+    }
+  }catch(e){}
+
+  requestAnimationFrame(loop);
+})();
 </script>
 </body>
 </html>

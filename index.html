@@ -3214,6 +3214,8 @@
   .soc-msg-meta .soc-act { cursor: pointer; }
   .soc-msg-meta .soc-act:hover { color: var(--soc-accent-ink); }
   .soc-revoked-text { color: var(--soc-dim); font-style: italic; }
+  #socInput:disabled { opacity: .55; cursor: not-allowed; }
+  #socSend:disabled, #socFileBtn:disabled { opacity: .38; cursor: not-allowed; }
   .soc-compose {
     padding: 10px 14px; border-top: 1px solid var(--soc-line);
     display: flex; gap: 8px; align-items: flex-end;
@@ -9437,7 +9439,8 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     peopleLoading: false,
     peopleErr: false,
     peopleQuery: '',         // 搜索框里的关键字（昵称/邮箱，大小写不敏感）
-    addingP: {}              // uid -> 正在发送好友申请（防重复点「添加」）
+    addingP: {},             // uid -> 正在发送好友申请（防重复点「添加」）
+    clears: {}               // v56：对方 uid -> 我已删除对话的截止消息 id（只隐藏我这边）
   };
   try { state.sysSeen = Number(localStorage.getItem('nk-sys-seen') || 0) || 0; } catch (e) {}
   try { state.readMark = JSON.parse(localStorage.getItem('nk-readmark') || '{}') || {}; } catch (e) { state.readMark = {}; }
@@ -9481,6 +9484,49 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     /* 立刻清一次视觉红点，不等网络回来 */
     Object.keys(state.unread).forEach(function (k) { state.unread[k] = 0; });
     updateBadge();
+  }
+
+  /* ========== v56：按用户隐藏已删除的私信会话 ==========
+     删号不会动 dm_messages；只有本人点「删除对话」才写一条 dm_clears(owner=我, peer=对方, last_msg_id)，
+     我这边只显示 id > last_msg_id 的消息；对方那一侧完全不受影响。
+     新消息 id 一定更大，所以删掉后对方再发新消息，会话会重新出现。
+     表还没建时退回本机 localStorage，至少同一浏览器仍能正常删除。 */
+  function readLocalClears() {
+    try {
+      var m = me(); if (!m.uid) return {};
+      var all = JSON.parse(localStorage.getItem('nk-dm-clears') || '{}') || {};
+      return all[m.uid] || {};
+    } catch (e) { return {}; }
+  }
+  function writeLocalClear(uid, id) {
+    try {
+      var m = me(); if (!m.uid) return;
+      var all = JSON.parse(localStorage.getItem('nk-dm-clears') || '{}') || {};
+      var mine = all[m.uid] || {};
+      if ((Number(id) || 0) > (Number(mine[uid]) || 0)) mine[uid] = Number(id) || 0;
+      all[m.uid] = mine;
+      localStorage.setItem('nk-dm-clears', JSON.stringify(all));
+    } catch (e) {}
+  }
+  function loadClears(cb) {
+    var c = sb(), m = me(), local = readLocalClears();
+    if (!c || !m.uid) { state.clears = {}; if (cb) cb(); return; }
+    c.from('dm_clears').select('peer,last_msg_id').eq('owner', m.uid)
+      .then(function (res) {
+        if (!me().uid || me().uid !== m.uid) { if (cb) cb(); return; }
+        var map = {};
+        Object.keys(local).forEach(function (k) { map[k] = Number(local[k]) || 0; });
+        ((res && res.data) || []).forEach(function (x) {
+          if (!x || !x.peer) return;
+          var v = Number(x.last_msg_id) || 0;
+          if (v > (map[x.peer] || 0)) map[x.peer] = v;
+        });
+        state.clears = map;
+        if (cb) cb();
+      }).catch(function () {
+        if (me().uid === m.uid) state.clears = local;
+        if (cb) cb();
+      });
   }
 
   /* ========== 登录时把用户写进 site_users ========== */
@@ -9532,7 +9578,7 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
   }
   function sysUnread() {
     var n = 0;
-    state.sysMsgs.forEach(function (x) { if ((x.id || 0) > state.sysSeen) n++; });
+    state.sysMsgs.forEach(function (x) { if (!sysIsRevoked(x) && (x.id || 0) > state.sysSeen) n++; });
     return n;
   }
   function markSysRead() {
@@ -9563,7 +9609,7 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
   }
   /* v56：撤回系统通知——权限由 admin 函数服务端裁定（这里只负责发请求） */
   function revokeSysMsg(id) {
-    if (!window.confirm('撤回这条系统通知？\n撤回后所有收到的人都会看到「该通知已撤回」，原内容不再显示。')) return;
+    if (!window.confirm('撤回这条系统通知？\n撤回后这条通知会从所有人的系统通知里直接消失。')) return;
     var base = (window.__supabase && window.__supabase.fnBase) ? window.__supabase.fnBase() : '';
     if (!base) { toast('后端未就绪'); return; }
     var gp = (window.__supabase && window.__supabase.accessToken) ? window.__supabase.accessToken() : Promise.resolve('');
@@ -9575,9 +9621,13 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
       });
     }).then(function (r) { return r.json(); }).then(function (res) {
       if (res && res.ok) {
-        state.sysMsgs.forEach(function (x) { if (Number(x.id) === Number(id)) x.body = SYS_REVOKED_BODY; });
+        /* v56：撤回 = 直接消失；先从内存移除立即重画，再回服务端确认 */
+        state.sysMsgs = state.sysMsgs.filter(function (x) { return Number(x.id) !== Number(id); });
         state._msgSig = '';
         state._listSig = '';
+        if (state.convUid === state.SYS_UID) renderMsgs();
+        renderList();
+        updateBadge();
         loadSysMsgs(function () {
           if (state.convUid === state.SYS_UID) renderMsgs();
           renderList();
@@ -9588,12 +9638,22 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     }).catch(function () { toast('撤回失败'); });
   }
 
-  /* ========== v55：好友账号状态标记（封号 / 该账户已删除） ========== */
+  /* ========== v55：好友账号状态标记（封号 / 该账户已删除） ==========
+     v56：删号只把好友关系标成 deleted，私信 dm_messages 一条不动。
+     会话留在私信列表里；只有本人点「删除对话」才在自己这边隐藏（对方不受影响）。 */
   function friendMark(rel) {
     if (!rel) return '';
     if (rel.status === 'deleted' || rel.deleted) return '（该账户已删除）';
     if (rel.banned) return '（封号）';
     return '';
+  }
+  /* 已删好友：可以继续看历史私信、可以点「删除对话」清掉自己这边；
+     只是不能再往一个已经不存在的账号发新消息/文件。 */
+  function convPartnerDeleted(uid) {
+    if (!uid || uid === state.SYS_UID) return false;
+    var f = state.friends[uid];
+    if (f && (f.status === 'deleted' || f.deleted)) return true;
+    return false;
   }
   function nameMarkTag(mark) {
     if (!mark) return '';
@@ -9623,9 +9683,8 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
           var isMine = (r.uid === m.uid);       /* 我发出的 */
           var other = isMine ? r.fid : r.uid;   /* 对方 uid */
           if (!other || other === m.uid) return;
-          /* v56：deleted 只写在幸存好友自己那一向（uid=幸存好友, fid=已删号），
-             含义是「我的这位好友已删号」。别人→我的行如果标 deleted，说明被删的是我，
-             绝不能反向把对方标成已删除；被删会话应立即退出。 */
+          /* deleted 只写在幸存好友自己那一向（uid=我, fid=已删号），含义「我的这位好友已删号」。
+             别人→我的行若标 deleted，说明被删的是我；不能反向把对方标成已删除。 */
           if (r.status === 'deleted') {
             if (isMine) merged[other] = { uid: other, status: 'deleted', created_at: r.created_at };
             return;
@@ -9799,11 +9858,13 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     var c = sb(), m = me();
     if (!c || !m.uid) { state.msgs = []; if (cb) cb(); return; }
     var since = new Date(Date.now() - DAY).toISOString();
+    var cut = state.clears[uid] || 0;
     c.from('dm_messages').select('*')
       .or('and(sender.eq.' + m.uid + ',receiver.eq.' + uid + '),and(sender.eq.' + uid + ',receiver.eq.' + m.uid + ')')
       .gte('created_at', since).order('created_at', { ascending: true })
       .then(function (res) {
-        state.msgs = res.data || [];
+        /* v56：只显示我自己删除会话之后的新消息（id > 截止）；对方的数据没删 */
+        state.msgs = ((res && res.data) || []).filter(function (x) { return (x.id || 0) > cut; });
         /* 对方回过我：把我的配额清零 */
         var lastIn = 0, lastOut = 0;
         state.msgs.forEach(function (x) {
@@ -9824,6 +9885,7 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
   function sendMsg(kind, body, fileUrl, fileSize) {
     var c = sb(), m = me(), uid = state.convUid;
     if (!c || !m.uid || !uid) { toast('先选一个对话'); return; }
+    if (convPartnerDeleted(uid)) { toast('该好友账号已删除，无法继续发送消息'); updateQuotaUI(); return; }
     var isFriend = state.quota.isFriend;
     if (!isFriend && state.quota.used >= 3) { toast('对方还没回消息，你还能发 0 条（对方回复后可再发 3 条）'); return; }
     var now = new Date().toISOString();
@@ -9847,6 +9909,7 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
   function sendFile(file) {
     var c = sb(), m = me(), uid = state.convUid;
     if (!c || !m.uid || !uid) { toast('先选一个对话'); return; }
+    if (convPartnerDeleted(uid)) { toast('该好友账号已删除，无法继续发送文件'); updateQuotaUI(); return; }
     if (file.size > 20 * 1024 * 1024) { toast('文件不能超过 20MB'); return; }
     if (!state.quota.isFriend && state.quota.used >= 3) { toast('配额用完，等对方回复'); return; }
     var path = m.uid + '/' + Date.now() + '_' + file.name.replace(/[^\w.\-]/g, '_');
@@ -9870,13 +9933,35 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     if (!c || !m.uid || !uid) return;
     /* 系统通知不是真实 uuid，不能当普通对话删；只能逐条删 */
     if (uid === state.SYS_UID) { toast('系统通知请点单条消息下的「删除」'); return; }
-    if (!confirm('删除与「' + state.convName + '」的对话？对方那边的消息不受影响。')) return;
-    c.from('dm_messages').delete()
+    if (!confirm('删除与「' + state.convName + '」的对话？\n只会从你这边清除这段历史，对方那边不受影响。')) return;
+    /* v56：不再删 dm_messages（那是双方共用的表，删了对方也会没）。
+       只记录「我这边清除到哪条消息 id」，列表和聊天都只显示更新的消息。
+       先取这对会话当前最新 id（包括刚收到、界面还没画出来的）。 */
+    c.from('dm_messages').select('id')
       .or('and(sender.eq.' + m.uid + ',receiver.eq.' + uid + '),and(sender.eq.' + uid + ',receiver.eq.' + m.uid + ')')
-      .then(function (r) {
-        if (r.error) { toast('删除失败：' + r.error.message); return; }
-        toast('对话已删除'); state.convUid = ''; renderMsgs(); refreshList();
-      }).catch(function (e) { toast('删除失败：' + (e.message || e)); });
+      .order('id', { ascending: false }).limit(1)
+      .then(function (res) {
+        if (res && res.error) { toast('删除失败：' + (res.error.message || res.error)); return; }
+        var rows = (res && res.data) || [];
+        var maxId = state.clears[uid] || 1;   /* 0 表示从未清除；至少为1，以后新消息 id 一定更大 */
+        rows.forEach(function (x) { maxId = Math.max(maxId, x.id || 0); });
+        state.msgs.forEach(function (x) { maxId = Math.max(maxId, x.id || 0); });
+        state.clears[uid] = maxId;
+        writeLocalClear(uid, maxId);
+        /* 清空当前选中；只影响 owner=我 的这一条，对方完全不感知 */
+        state.convUid = ''; state.msgs = []; state._msgSig = ''; state._listSig = '';
+        renderMsgs();
+        if ($('socQuota')) $('socQuota').hidden = true;
+        if ($('socHint')) $('socHint').hidden = true;
+        refreshList();
+        updateBadge();
+        toast('对话已删除');
+        c.from('dm_clears').upsert({
+          owner: m.uid, peer: uid, last_msg_id: maxId, cleared_at: new Date().toISOString()
+        }, { onConflict: 'owner,peer' }).then(function (r) {
+          if (r && r.error) console.warn('[dm_clears] 云端记录失败，已先在本机隐藏：', r.error.message || r.error);
+        }).catch(function (e) { console.warn('[dm_clears] 云端记录失败，已先在本机隐藏：', e && e.message || e); });
+      }).catch(function (e) { toast('删除失败：' + (e && e.message || e)); });
   }
 
   /* ========== 渲染：列表 ========== */
@@ -9897,6 +9982,8 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
         var convs = {};
         rows.forEach(function (x) {
           var other = x.sender === m.uid ? x.receiver : x.sender;
+          /* v56：我已删除的旧消息不算会话、不算未读；新消息 id 更大仍会正常出现 */
+          if ((x.id || 0) <= (state.clears[other] || 0)) return;
           if (!convs[other]) convs[other] = { uid: other, last: x, unread: 0 };
           /* v44：只数"我读过的位置之后"对方发来的消息。
              旧逻辑把所有对方消息都算未读，打开清成 0 后又被轮询重算回来，红点恒亮。 */
@@ -9924,6 +10011,8 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
           /* 1. 有消息的联系人 */
           rows.forEach(function (x) {
             var other = x.sender === m.uid ? x.receiver : x.sender;
+            /* v56：我按「删除对话」清除的旧消息不再显示；对方不受影响 */
+            if ((x.id || 0) <= (state.clears[other] || 0)) return;
             if (!map[other]) {
               var f = state.friends[other];
               map[other] = {
@@ -9936,25 +10025,28 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
           /* 2. 合并好友（即使还没聊过，也能点进去发第一条） */
           Object.keys(state.friends).forEach(function (uid) {
             var f = state.friends[uid];
-            if ((f.status !== 'friend' && f.status !== 'deleted') || map[uid]) return;
+            /* 已删号的只通过历史消息显示；被我清除过对话的空好友行不再自动出现，等有新消息再回来 */
+            if (f.status !== 'friend' || map[uid] || (state.clears[uid] || 0) > 0) return;
             map[uid] = { uid: uid, name: f.name, avatar: f.avatar || '', last: null, ts: 0, mark: friendMark(f) };
           });
           var arr = Object.keys(map).map(function (k) { return map[k]; });
           arr.sort(function (a, b) { return b.ts - a.ts; });
 
+          /* v56：已撤回的系统通知直接从列表消失，不占预览也不显示撤回占位 */
+          var sysAlive = state.sysMsgs.filter(function (x) { return !sysIsRevoked(x); });
           /* 签名缓存：列表内容没变就不重画（防轮询闪烁）*/
           var listSig = 'chat|' + state.tab + '|' + state.convUid + '|' + sysUnread() + '|' +
-            state.sysMsgs.map(function (x) { return x.id + ':' + (sysIsRevoked(x) ? 'R' : 'A'); }).join(',') + '|' +
+            sysAlive.map(function (x) { return x.id + ':' + (x.body || ''); }).join(',') + '|' +
             arr.map(function (a) { return a.uid + ':' + (a.last ? a.last.id + (a.last.revoked ? 'r' : '') : '') + ':' + (state.unread[a.uid] || 0) + ':' + (a.mark || ''); }).join(',');
           if (listSig === state._listSig) return;   /* 没变化，保持 DOM 不动 */
           state._listSig = listSig;
           box.innerHTML = '';
 
           /* 0. 系统通知（管理员/站长）置顶——只读会话 */
-          var lastSys = state.sysMsgs.length ? state.sysMsgs[state.sysMsgs.length - 1] : null;
+          var lastSys = sysAlive.length ? sysAlive[sysAlive.length - 1] : null;
           var sysRow = document.createElement('div');
           sysRow.className = 'soc-row' + (state.convUid === state.SYS_UID ? ' on' : '');
-          var sysPreview = lastSys ? (lastSys.sender_name + '：' + (sysIsRevoked(lastSys) ? '（该通知已撤回）' : lastSys.body)) : '管理员通知';
+          var sysPreview = lastSys ? (lastSys.sender_name + '：' + lastSys.body) : '暂无新通知';
           sysRow.innerHTML =
             '<span class="soc-ava soc-ava-sys">📢</span>' +
             '<span class="soc-row-main">' +
@@ -10135,6 +10227,24 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
   function updateQuotaUI() {
     var q = $('socQuota'), hint = $('socHint'), inp = $('socInput');
     if (!q) return;
+    if (!state.convUid || state.convUid === state.SYS_UID) return;
+    var send = $('socSend'), fileBtn = $('socFileBtn'), dc = $('socDelConv');
+    if (dc) dc.hidden = false;
+    if (inp) { inp.disabled = false; inp.placeholder = '输入消息…'; }
+    if (send) send.disabled = false;
+    if (fileBtn) fileBtn.disabled = false;
+    /* v56：已删好友只能看历史，不能再发；但「删除对话」照常可用，点了就清掉自己这边的会话 */
+    if (convPartnerDeleted(state.convUid)) {
+      q.hidden = true;
+      if (hint) {
+        hint.hidden = false;
+        hint.textContent = '该好友账号已删除：只能查看历史私信，可点右上「删除对话」清除';
+      }
+      if (inp) { inp.disabled = true; inp.value = ''; inp.placeholder = '该账号已删除，无法继续发送'; }
+      if (send) send.disabled = true;
+      if (fileBtn) fileBtn.disabled = true;
+      return;
+    }
     if (state.quota.isFriend) { q.hidden = true; if (hint) hint.hidden = true; if (inp) inp.disabled = false; return; }
     var left = Math.max(0, 3 - (state.quota.used || 0));
     q.hidden = false; q.textContent = '还可发 ' + left + ' 条';
@@ -10156,20 +10266,20 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
 
     /* v40：系统通知——只读，可删单条（加签名缓存，数据没变就不重画，防闪烁） */
     if (state.convUid === state.SYS_UID) {
-      var sysSig = 'sys|' + state.sysMsgs.map(function (x) { return x.id + ':' + (x.body || '') + ':' + (x.sender_name || ''); }).join(',');
+      /* v56：已撤回的系统通知直接消失，不渲染「已撤回」占位 */
+      var sysAliveMsgs = state.sysMsgs.filter(function (x) { return !sysIsRevoked(x); });
+      var sysSig = 'sys|' + sysAliveMsgs.map(function (x) { return x.id + ':' + (x.body || '') + ':' + (x.sender_name || ''); }).join(',');
       if (sysSig === state._msgSig) return;   /* 内容没变，DOM 保持不动 */
       state._msgSig = sysSig;
       box.innerHTML = '';
-      if (!state.sysMsgs.length) {
+      if (!sysAliveMsgs.length) {
         box.innerHTML = '<div class="soc-empty">暂无管理员通知</div>';
         return;
       }
-      state.sysMsgs.forEach(function (x) {
+      sysAliveMsgs.forEach(function (x) {
         var d = document.createElement('div');
-        d.className = 'soc-msg them' + (sysIsRevoked(x) ? ' revoked' : '');
-        var bubbleTxt = sysIsRevoked(x)
-          ? '<span class="soc-revoked-text">（该通知已撤回）</span>'
-          : esc(x.body || '');
+        d.className = 'soc-msg them';
+        var bubbleTxt = esc(x.body || '');
         var revokeAct = canRevokeSysMsg(x)
           ? '<span class="soc-act soc-sys-revoke" data-sysrevoke="' + esc(x.id) + '">撤回</span>'
           : '';
@@ -10251,7 +10361,11 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     upsertMe();
     /* v44：打开面板 = 看到了所有消息。系统通知 + 所有会话一起标已读，
        并用 readMark 记住位置，轮询重算时红点不再复活。 */
-    loadSysMsgs(function () { markSysRead(); updateBadge(); loadFriends(function () { refreshList(); }); });
+    /* v56：先拿到「我删除过哪些会话」的截止 id，再拉列表和消息 */
+    loadClears(function () {
+      loadSysMsgs(function () { markSysRead(); updateBadge(); loadFriends(function () { refreshList(); }); });
+      if (state.convUid && state.convUid !== state.SYS_UID) loadMsgs(state.convUid, renderMsgs);
+    });
     markAllConvRead();
     startPolling();
   }
@@ -10262,12 +10376,15 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     stopPolling();
     state.socTimer = setInterval(function () {
       if ($('socModal').hidden) return;
-      loadSysMsgs(function () {
-        loadFriends(function () {
-          refreshList();
-          if (state.convUid === state.SYS_UID) renderMsgs();
-          else if (state.convUid) loadMsgs(state.convUid, renderMsgs);
-          updateBadge();
+      loadClears(function () {
+        loadSysMsgs(function () {
+          loadFriends(function () {
+            if (state.convUid && state.convUid !== state.SYS_UID) updateQuotaUI();
+            refreshList();
+            if (state.convUid === state.SYS_UID) renderMsgs();
+            else if (state.convUid) loadMsgs(state.convUid, renderMsgs);
+            updateBadge();
+          });
         });
       });
     }, 2000);
@@ -10304,7 +10421,9 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
     });
     if ($('socSend')) $('socSend').addEventListener('click', function () {
       var inp = $('socInput'), v = (inp.value || '').trim();
-      if (!v) return; inp.value = ''; sendMsg('text', v, '', 0);
+      if (!v) return;
+      if (convPartnerDeleted(state.convUid)) { toast('该好友账号已删除，无法继续发送消息'); updateQuotaUI(); return; }
+      inp.value = ''; sendMsg('text', v, '', 0);
     });
     if ($('socInput')) $('socInput').addEventListener('keydown', function (e) {
       if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('socSend').click(); }
@@ -10335,7 +10454,7 @@ const SUPABASE_KEY = "sb_publishable_u_NGB-ukwC5_MUxxl6tWsQ__BK5wJML";   // publ
   function onLogout() {
     stopPolling();
     try { $('socModal').hidden = true; } catch (e) {}
-    state.friends = {}; state.msgs = []; state.unread = {}; state.sysMsgs = [];
+    state.friends = {}; state.msgs = []; state.unread = {}; state.sysMsgs = []; state.clears = {};
     state.convUid = ''; state.convName = ''; state.convAvatar = '';
     state.people = []; state.peopleLoaded = false; state.peopleLoading = false; state.peopleErr = false; state.peopleQuery = '';
     state.addingP = {}; state._listSig = ''; state._msgSig = '';

@@ -1,0 +1,1 @@
+import{r as i}from"./index-BSQOUxx_.js";function l(t,s,r,u=1.6){const[a,f]=i.useState(u);return i.useEffect(()=>{const e=t.current;if(!e||typeof ResizeObserver>"u")return;const n=()=>{const o=Math.min(e.clientWidth,r);o>0&&f(o/s)};n();const c=new ResizeObserver(n);return c.observe(e),()=>c.disconnect()},[t,s,r]),a}export{l as u};
