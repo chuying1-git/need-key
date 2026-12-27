@@ -62,7 +62,7 @@
             document.getElementById('canvas-container').appendChild(renderer.domElement);
 
             loader = new GLTFLoader();
-            loader.load('./model/level0_v8.glb', function (gltf) {
+            loader.load('../model/level0_v8.glb, function (gltf) {
                 scene.add(gltf.scene);
                 document.getElementById('loading').style.display = 'none';
                 
@@ -149,5 +149,6 @@
     </script>
 </body>
 </html>
+
 
 
