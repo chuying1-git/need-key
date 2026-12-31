@@ -20,12 +20,12 @@
         #jump-btn { position: absolute; bottom: 60px; right: 50px; width: 70px; height: 70px; background: rgba(217,178,90,0.15); border-radius: 50%; border: 1px solid rgba(217,178,90,0.3); display: none; align-items: center; justify-content: center; color: #d9b25a; font-size: 14px; z-index: 20; touch-action: none; }
         @media (pointer: coarse) { #ui { display: none; } }
                 #flare { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 30%, rgba(217, 178, 90, 0.05) 0%, transparent 40%); z-index: 7; mix-blend-mode: screen; opacity: 0.5; }
-                #proxy-hint { position: absolute; top: 10px; right: 10px; background: rgba(255, 68, 68, 0.2); color: #ff6b6b; padding: 5px 10px; font-size: 10px; border: 1px solid #ff6b6b; display: none; z-index: 100; pointer-events: auto; cursor: pointer; }
+                
         </style>
 </head>
 <body>
     <div id="vignette"></div>
-    <div id="noise"></div>`n        <div id="flare"></div>`n        <div id="proxy-hint" onclick="window.open('https://dash.cloudflare.com/', '_blank')">检测到物理网关拦截 | 点击尝试量子重构</div>
+    <div id="noise"></div>`n        <div id="flare"></div>`n        
     <div id="loading">
         <div id="status" style="margin-bottom: 5px;">正在同步深度资产...</div>
         <div id="progress-bar"><div id="progress-inner"></div></div>
