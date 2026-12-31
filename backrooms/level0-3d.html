@@ -41,7 +41,7 @@
         }
     </script>
 
-    <script type="module">
+        <script type="module">
         import * as THREE from 'three';
         import { GLTFLoader } from 'three/addons/GLTFLoader.js';
 
@@ -52,9 +52,9 @@
         let prevTime = performance.now();
         let yaw = 0, pitch = 0, roll = 0, bobTimer = 0, targetRoll = 0;
         
-        const walls = [];
+        const collisionObjects = [];
         const raycaster = new THREE.Raycaster();
-        const collisionDistance = 0.6;
+        const playerRadius = 0.4; // 碰撞半径
 
         const statusEl = document.getElementById('status');
         const percentEl = document.getElementById('percent');
@@ -66,7 +66,6 @@
         function init() {
             scene = new THREE.Scene();
             scene.background = new THREE.Color(0x050505);
-            // 体积感浓雾 (FogExp2)
             scene.fog = new THREE.FogExp2(0x0b0a09, 0.045);
 
             cameraGroup = new THREE.Group();
@@ -76,74 +75,64 @@
             cameraGroup.position.set(4, 1.6, 8);
             camera.rotation.order = 'YXZ';
 
-            // 全局光照模拟 (GI Simulation)
-            const ambient = new THREE.AmbientLight(0xfff1cc, 0.15); // 极弱环境光，由反射补偿
-            scene.add(ambient);
-
-            // 柔和主光源 (体积感补偿)
+            scene.add(new THREE.AmbientLight(0xfff1cc, 0.15));
             const mainLight = new THREE.PointLight(0xfff5d1, 1.2, 20);
             mainLight.position.set(4, 2.8, 8);
             mainLight.castShadow = true;
-            mainLight.shadow.mapSize.width = 1024;
-            mainLight.shadow.mapSize.height = 1024;
-            mainLight.shadow.radius = 4; // 柔和阴影
+            mainLight.shadow.mapSize.set(1024, 1024);
             scene.add(mainLight);
 
             renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
             renderer.setPixelRatio(window.devicePixelRatio);
             renderer.setSize(window.innerWidth, window.innerHeight);
             renderer.shadowMap.enabled = true;
-            renderer.shadowMap.type = THREE.PCFSoftShadowMap; // 柔和阴影引擎
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
             renderer.outputColorSpace = THREE.SRGBColorSpace;
-            renderer.toneMapping = THREE.ACESFilmicToneMapping; // 电影级调色
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
             renderer.toneMappingExposure = 0.9;
             document.getElementById('canvas-container').appendChild(renderer.domElement);
 
             loader = new GLTFLoader();
-            statusEl.textContent = '正在注入渲染核...';
+            statusEl.textContent = '载入物理规则...';
             
-            loader.load('../model/level0_v8.glb?v=8', 
+            loader.load('../model/level0_v8.glb?v=9', 
                 function (gltf) {
                     scene.add(gltf.scene);
-                    let wallTexture = null, wallNormal = null, wallRough = null;
+                    let wallTexture = null;
 
                     gltf.scene.traverse(node => {
                         if (node.isMesh && node.material) {
                             const mats = Array.isArray(node.material) ? node.material : [node.material];
                             mats.forEach(m => {
-                                // 提取高质量贴图
-                                if (m.name === 'Backrooms Wallpaper' && m.map) {
-                                    wallTexture = m.map;
-                                    wallNormal = m.normalMap;
-                                    wallRough = m.roughnessMap;
-                                }
+                                if (m.name === 'Backrooms Wallpaper' && m.map) wallTexture = m.map;
                                 
-                                // 材质物理属性修正 (PBR)
                                 m.roughness = Math.max(m.roughness, 0.6);
-                                m.metalness = 0.05;
-                                if (m.map) m.map.anisotropy = 16; // 最高贴图清晰度
+                                if (m.map) m.map.anisotropy = 16;
                                 
-                                // 修复天花板 (保持原色，增加细微反射)
                                 if (m.name.toLowerCase().includes('ceiling')) {
                                     m.color.set(0xffcc66);
                                     m.emissive.set(0x1a0f00);
                                     m.emissiveIntensity = 0.15;
-                                    m.roughness = 0.9; // 哑光，模拟旧纸质
+                                    m.needsUpdate = true;
                                 }
                                 
-                                // 修复柱子比例
                                 if (node.name.includes('RoomColumns') || m.name.includes('Wallpaper.006')) {
                                     if (wallTexture && !m.map_fixed) {
                                         m.map = wallTexture.clone();
                                         m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping;
                                         m.map.repeat.set(0.5, 2.0); 
                                         m.map_fixed = true;
+                                        m.needsUpdate = true;
                                     }
                                 }
                             });
-                            // 物理网格标记
-                            if (node.name.includes('Walls') || node.name.includes('Columns') || node.name.includes('Wall')) {
-                                walls.push(node);
+                            
+                            // 扩大碰撞体识别：包含墙、柱、实心体、门框等
+                            const n = node.name.toLowerCase();
+                            if (n.includes('wall') || n.includes('column') || n.includes('pillar') || 
+                                n.includes('solid') || n.includes('back') || n.includes('cross') || 
+                                n.includes('frame') || n.includes('door') || n.includes('baseboard')) {
+                                collisionObjects.push(node);
                             }
                         }
                     });
@@ -152,13 +141,12 @@
                 },
                 function (xhr) {
                     const p = xhr.lengthComputable ? Math.min(100, Math.floor((xhr.loaded / xhr.total) * 100)) : 99;
-                    percentEl.textContent = '物理引擎加载中... ' + p + '%';
+                    percentEl.textContent = '注入实存... ' + p + '%';
                     progressInner.style.width = p + '%';
                 },
-                err => { document.getElementById('loading').innerHTML = '渲染核注入失败，请刷新'; }
+                err => { document.getElementById('loading').innerHTML = '连接中断，请重试'; }
             );
 
-            // 输入监听
             document.addEventListener('click', () => document.body.requestPointerLock());
             document.addEventListener('keydown', e => {
                 if(e.code==='KeyW') moveForward=true; if(e.code==='KeyA') moveLeft=true;
@@ -176,7 +164,7 @@
                     yaw -= e.movementX * 0.0018;
                     pitch -= e.movementY * 0.0018;
                     pitch = Math.max(-Math.PI/2.1, Math.min(Math.PI/2.1, pitch));
-                    targetRoll = e.movementX * 0.006; // 降低侧倾灵敏度，增加稳定性
+                    targetRoll = e.movementX * 0.006;
                 }
             });
             window.addEventListener('resize', () => {
@@ -186,10 +174,14 @@
             });
         }
 
-        function checkCollision(pos, dir) {
+        // 核心碰撞函数：返回最近的障碍物信息，用于滑动
+        function checkCollision(pos, dir, dist) {
             raycaster.set(pos, dir);
-            const intersects = raycaster.intersectObjects(walls);
-            return intersects.length > 0 && intersects[0].distance < collisionDistance;
+            const intersects = raycaster.intersectObjects(collisionObjects);
+            if (intersects.length > 0 && intersects[0].distance < dist) {
+                return intersects[0];
+            }
+            return null;
         }
 
         function animate() {
@@ -197,46 +189,52 @@
             const time = performance.now();
             const delta = Math.min(0.05, (time - prevTime) / 1000);
             
-            velocity.x -= velocity.x * 10.0 * delta;
-            velocity.z -= velocity.z * 10.0 * delta;
-            velocity.y -= 38.0 * delta; // 强化重力
+            velocity.x -= velocity.x * 12.0 * delta;
+            velocity.z -= velocity.z * 12.0 * delta;
+            velocity.y -= 38.0 * delta;
 
             direction.z = Number(moveForward) - Number(moveBackward);
             direction.x = Number(moveRight) - Number(moveLeft);
             direction.normalize();
 
-            if (moveForward || moveBackward || moveLeft || moveRight) {
-                const speed = (isRunning ? 55 : 28);
-                const worldDir = new THREE.Vector3();
-                cameraGroup.getWorldDirection(worldDir);
-                
-                if (moveForward || moveBackward) {
-                    const zDir = worldDir.clone().setY(0).normalize();
-                    if (moveBackward) zDir.negate();
-                    if (!checkCollision(cameraGroup.position, zDir)) velocity.z -= direction.z * speed * delta;
-                }
-                if (moveLeft || moveRight) {
-                    const xDir = worldDir.clone().setY(0).cross(cameraGroup.up).normalize();
-                    if (moveLeft) xDir.negate();
-                    if (!checkCollision(cameraGroup.position, xDir)) velocity.x -= direction.x * speed * delta;
-                }
+            const speed = (isRunning ? 55 : 28);
+            if (moveForward || moveBackward) velocity.z -= direction.z * speed * delta;
+            if (moveLeft || moveRight) velocity.x -= direction.x * speed * delta;
 
-                if (canJump) {
-                    bobTimer += delta * (isRunning ? 13 : 8);
-                    targetRoll += Math.sin(bobTimer * 0.5) * 0.002;
-                }
+            // 分步位移 + 碰撞滑动逻辑
+            const worldDir = new THREE.Vector3();
+            cameraGroup.getWorldDirection(worldDir);
+            
+            // X轴位移
+            const moveX = new THREE.Vector3().setFromMatrixColumn(cameraGroup.matrix, 0).multiplyScalar(-velocity.x * delta);
+            const nextPosX = cameraGroup.position.clone().add(moveX);
+            if (!checkCollision(cameraGroup.position, moveX.clone().normalize(), playerRadius)) {
+                cameraGroup.position.x = nextPosX.x;
+            } else {
+                velocity.x = 0; // 撞墙停止该轴
             }
 
-            cameraGroup.translateX(-velocity.x * delta);
-            cameraGroup.translateZ(velocity.z * delta);
-            cameraGroup.position.y += velocity.y * delta;
-            cameraGroup.rotation.y = yaw;
+            // Z轴位移
+            const moveZ = new THREE.Vector3().setFromMatrixColumn(cameraGroup.matrix, 2).multiplyScalar(velocity.z * delta);
+            const nextPosZ = cameraGroup.position.clone().add(moveZ);
+            if (!checkCollision(cameraGroup.position, moveZ.clone().normalize(), playerRadius)) {
+                cameraGroup.position.z = nextPosZ.z;
+            } else {
+                velocity.z = 0;
+            }
 
+            // Y轴重力与跳跃
+            cameraGroup.position.y += velocity.y * delta;
             if (cameraGroup.position.y < 1.6) {
                 velocity.y = 0; cameraGroup.position.y = 1.6; canJump = true;
             }
 
-            // 动态模糊模拟 (视角极快转动时)
+            cameraGroup.rotation.y = yaw;
+            if (canJump && (moveForward || moveBackward || moveLeft || moveRight)) {
+                bobTimer += delta * (isRunning ? 13 : 8);
+                targetRoll += Math.sin(bobTimer * 0.5) * 0.002;
+            }
+
             const bobY = Math.sin(bobTimer) * (isRunning ? 0.05 : 0.03);
             camera.position.y = bobY;
             roll += (targetRoll - roll) * 0.12;
@@ -246,6 +244,5 @@
             renderer.render(scene, camera);
             prevTime = time;
         }
-    </script>
-</body>
+    </script></body>
 </html>
