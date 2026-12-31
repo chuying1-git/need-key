@@ -87,37 +87,54 @@
             loader = new GLTFLoader();
             statusEl.textContent = '正在获取资产...';
             
-            loader.load('../model/level0_v8.glb?v=4', 
+            loader.load('../model/level0_v8.glb?v=5', 
                 function (gltf) {
                     scene.add(gltf.scene);
-                    let whiteTileMap = null, whiteTileEmissive = null;
+                    
+                    let wallTexture = null;
+                    let wallNormal = null;
 
+                    // 1. 扫描 GLB 获取标准的黄色壁纸纹理
                     gltf.scene.traverse(node => {
                         if (node.isMesh && node.material) {
                             const mats = Array.isArray(node.material) ? node.material : [node.material];
                             mats.forEach(m => {
-                                if (m.name.includes('Ceiling_Flicker_1') && m.map) {
-                                    whiteTileMap = m.map;
-                                    whiteTileEmissive = m.emissiveMap;
+                                // 找最原始的墙纸贴图
+                                if (m.name === 'Backrooms Wallpaper' && m.map) {
+                                    wallTexture = m.map;
+                                    wallNormal = m.normalMap;
                                 }
                             });
                         }
                     });
 
+                    // 2. 应用修复：天花板维持黄色，但统一纹理与光照
                     gltf.scene.traverse(node => {
                         if (node.isLight) node.intensity *= 0.6;
                         if (node.isMesh && node.material) {
                             node.castShadow = node.receiveShadow = true;
                             const mats = Array.isArray(node.material) ? node.material : [node.material];
                             mats.forEach(m => {
+                                // 如果是天花板，确保它使用壁纸贴图，且颜色不要死白
                                 if (m.name.toLowerCase().includes('ceiling')) {
-                                    if (whiteTileMap) m.map = whiteTileMap;
-                                    if (whiteTileEmissive) m.emissiveMap = whiteTileEmissive;
-                                    m.color.set(0xffffff);
-                                    m.emissive.set(0xffffff);
-                                    m.emissiveIntensity = 0.8;
+                                    if (wallTexture) m.map = wallTexture;
+                                    if (wallNormal) m.normalMap = wallNormal;
+                                    m.color.set(0xffe2a0); // 暖黄色调，匹配壁纸
+                                    m.emissive.set(0x443300); // 微弱自发光
                                     m.needsUpdate = true;
                                 }
+                                
+                                // 修复柱厅柱子材质拉伸
+                                if (node.name.includes('RoomColumns') || m.name.includes('Backrooms Wallpaper.006')) {
+                                    if (wallTexture) {
+                                        m.map = wallTexture.clone();
+                                        m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping;
+                                        // 柱子比例调节，防止花纹拉伸
+                                        m.map.repeat.set(0.5, 2.0); 
+                                        m.needsUpdate = true;
+                                    }
+                                }
+
                                 if (m.map) m.map.anisotropy = 8;
                             });
                         }
