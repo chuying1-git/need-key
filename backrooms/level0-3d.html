@@ -142,16 +142,20 @@
                     document.getElementById('loading').style.opacity = '0';
                     setTimeout(() => document.getElementById('loading').style.display = 'none', 500);
                 },
-                function (xhr) {
+                                function (xhr) {
+                    let p = 0;
                     const loadedMB = (xhr.loaded / 1024 / 1024).toFixed(1);
                     if (xhr.lengthComputable && xhr.total > 0) {
-                        const p = Math.round((xhr.loaded / xhr.total) * 100);
+                        p = Math.floor((xhr.loaded / xhr.total) * 100);
+                        p = Math.min(100, p);
                         percentEl.textContent = loadedMB + 'MB / ' + (xhr.total/1024/1024).toFixed(1) + 'MB (' + p + '%)';
-                        progressInner.style.width = p + '%';
                     } else {
+                        // 估算进度，最高 99%，直到加载完成函数触发
+                        p = Math.min(99, Math.round((xhr.loaded/(56.4*1024*1024))*100));
                         percentEl.textContent = loadedMB + 'MB / 56.4MB';
-                        progressInner.style.width = Math.min(99, Math.round((xhr.loaded/(56.4*1024*1024))*100)) + '%';
                     }
+                    progressInner.style.width = p + '%';
+                },
                 },
                 err => {
                     console.error(err);
