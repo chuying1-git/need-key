@@ -39,13 +39,15 @@
         }
     </script>
 
-    <script type="module">
+        <script type="module">
         import * as THREE from 'three';
         import { GLTFLoader } from 'three/addons/GLTFLoader.js';
 
         let scene, camera, renderer, loader, cameraGroup;
         let moveForward = false, moveBackward = false, moveLeft = false, moveRight = false;
         let isRunning = false;
+        let canJump = false; // 是否在地面
+        
         let velocity = new THREE.Vector3();
         let direction = new THREE.Vector3();
         let prevTime = performance.now();
@@ -74,7 +76,7 @@
             camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
             cameraGroup.add(camera);
             scene.add(cameraGroup);
-            cameraGroup.position.set(4, 1.6, 8);
+            cameraGroup.position.set(4, 1.6, 8); // 初始高度 1.6m
             camera.rotation.order = 'YXZ';
 
             scene.add(new THREE.AmbientLight(0xffffff, 0.3));
@@ -92,22 +94,18 @@
             loader = new GLTFLoader();
             statusEl.textContent = '正在获取资产...';
             
-            loader.load('../model/level0_v8.glb?v=6', 
+            loader.load('../model/level0_v8.glb?v=7', 
                 function (gltf) {
                     scene.add(gltf.scene);
-                    
                     let wallTexture = null;
 
                     gltf.scene.traverse(node => {
                         if (node.isMesh && node.material) {
                             const mats = Array.isArray(node.material) ? node.material : [node.material];
                             mats.forEach(m => {
-                                if (m.name === 'Backrooms Wallpaper' && m.map) {
-                                    wallTexture = m.map;
-                                }
+                                if (m.name === 'Backrooms Wallpaper' && m.map) wallTexture = m.map;
                             });
-                            
-                            // 收集碰撞体 (墙壁和柱子)
+                            // 收集碰撞体
                             if (node.name.includes('Walls') || node.name.includes('Columns') || node.name.includes('Pillar') || node.name.includes('Wall')) {
                                 walls.push(node);
                             }
@@ -120,17 +118,13 @@
                             node.castShadow = node.receiveShadow = true;
                             const mats = Array.isArray(node.material) ? node.material : [node.material];
                             mats.forEach(m => {
-                                // 彻底修复天花板：保持黄色且不发白
                                 if (m.name.toLowerCase().includes('ceiling')) {
-                                    // 如果建模文件里本来是黄的，我们就不覆盖 map，只修正它的发光和颜色
-                                    m.color.set(0xffcc66); // 饱和度稍高的暖黄
-                                    m.emissive.set(0x221100); // 极弱的发暗黄色自发光，防止变白
+                                    m.color.set(0xffcc66);
+                                    m.emissive.set(0x221100);
                                     m.emissiveIntensity = 0.2;
                                     m.roughness = 0.8;
                                     m.needsUpdate = true;
                                 }
-                                
-                                // 再次确认柱子比例
                                 if (node.name.includes('RoomColumns') || m.name.includes('Wallpaper.006')) {
                                     if (wallTexture && !m.map_fixed) {
                                         m.map = wallTexture.clone();
@@ -170,6 +164,10 @@
                 if(e.code==='KeyW') moveForward=true; if(e.code==='KeyA') moveLeft=true;
                 if(e.code==='KeyS') moveBackward=true; if(e.code==='KeyD') moveRight=true;
                 if(e.code==='ShiftLeft') isRunning=true;
+                if(e.code==='Space' && canJump) {
+                    velocity.y += 15.0; // 跳跃力度
+                    canJump = false;
+                }
             });
             document.addEventListener('keyup', e => {
                 if(e.code==='KeyW') moveForward=false; if(e.code==='KeyA') moveLeft=false;
@@ -205,8 +203,12 @@
             requestAnimationFrame(animate);
             const time = performance.now();
             const delta = Math.min(0.1, (time - prevTime) / 1000);
+            
+            // 阻尼
             velocity.x -= velocity.x * 8.0 * delta;
             velocity.z -= velocity.z * 8.0 * delta;
+            velocity.y -= 9.8 * 4.0 * delta; // 重力 (加重一点更有厚重感)
+
             direction.z = Number(moveForward) - Number(moveBackward);
             direction.x = Number(moveRight) - Number(moveLeft);
             direction.normalize();
@@ -216,45 +218,49 @@
                 const nextVelZ = velocity.z - direction.z * speed * delta;
                 const nextVelX = velocity.x - direction.x * speed * delta;
 
-                // 简单的碰撞检测逻辑
                 const worldDir = new THREE.Vector3();
                 cameraGroup.getWorldDirection(worldDir);
                 
-                // 预测下一个位置
-                const moveVec = new THREE.Vector3();
+                // 水平碰撞检测
                 if (moveForward || moveBackward) {
                     const zDir = worldDir.clone().setY(0).normalize();
                     if (moveBackward) zDir.negate();
-                    if (!checkCollision(cameraGroup.position, zDir)) {
-                        velocity.z = nextVelZ;
-                    } else {
-                        velocity.z = 0;
-                    }
+                    if (!checkCollision(cameraGroup.position, zDir)) velocity.z = nextVelZ;
+                    else velocity.z = 0;
                 }
                 if (moveLeft || moveRight) {
                     const xDir = worldDir.clone().setY(0).cross(cameraGroup.up).normalize();
                     if (moveLeft) xDir.negate();
-                    if (!checkCollision(cameraGroup.position, xDir)) {
-                        velocity.x = nextVelX;
-                    } else {
-                        velocity.x = 0;
-                    }
+                    if (!checkCollision(cameraGroup.position, xDir)) velocity.x = nextVelX;
+                    else velocity.x = 0;
                 }
 
-                bobTimer += delta * (isRunning ? 12 : 8);
-                targetRoll += Math.sin(bobTimer * 0.5) * 0.003;
+                // 只有在地面时才有呼吸晃动
+                if (canJump) {
+                    bobTimer += delta * (isRunning ? 12 : 8);
+                    targetRoll += Math.sin(bobTimer * 0.5) * 0.003;
+                }
             }
 
             cameraGroup.translateX(-velocity.x * delta);
             cameraGroup.translateZ(velocity.z * delta);
+            cameraGroup.position.y += velocity.y * delta;
             cameraGroup.rotation.y = yaw;
+
+            // 简易地板检测 (1.6m 是眼睛高度)
+            if (cameraGroup.position.y < 1.6) {
+                velocity.y = 0;
+                cameraGroup.position.y = 1.6;
+                canJump = true;
+            }
+
             camera.position.y = Math.sin(bobTimer) * (isRunning ? 0.04 : 0.02);
             roll += (targetRoll - roll) * 0.1;
             targetRoll *= 0.85;
             camera.rotation.set(pitch, 0, roll);
+            
             renderer.render(scene, camera);
             prevTime = time;
         }
-    </script>
-</body>
+    </script></body>
 </html>
