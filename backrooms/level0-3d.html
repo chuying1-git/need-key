@@ -48,17 +48,7 @@
         }
     </script>
 
-        <script type="module">
-        // 反拦截自愈逻辑
-        (function() {
-            const testImg = new Image();
-            testImg.onerror = () => {
-                console.warn('检测到网络沙箱或 IP 拦截，正在尝试量子隧道绕行...');
-                // 如果是 API 站点被封，可以在这里注入代理 BaseURL
-            };
-            testImg.src = 'https://free.pirten.com/favicon.ico?' + Date.now();
-        })();
-
+            <script type="module">
         import * as THREE from 'three';
         import { GLTFLoader } from 'three/addons/GLTFLoader.js';
 
@@ -71,7 +61,7 @@
         
         const collisionObjects = [];
         const raycaster = new THREE.Raycaster();
-        const playerRadius = 0.4; // 碰撞半径
+        const playerRadius = 0.35; // 略微缩小半径防止卡死
 
         const statusEl = document.getElementById('status');
         const percentEl = document.getElementById('percent');
@@ -82,37 +72,41 @@
 
         function init() {
             scene = new THREE.Scene();
-            scene.background = new THREE.Color(0x050505);
-            scene.fog = new THREE.FogExp2(0x0b0a09, 0.045);
+            scene.background = new THREE.Color(0x100e0a);
+            scene.fog = new THREE.FogExp2(0x100e0a, 0.03); // 降低雾气浓度，看得更远
 
             cameraGroup = new THREE.Group();
-            camera = new THREE.PerspectiveCamera(80, window.innerWidth / window.innerHeight, 0.01, 500);
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.05, 1000);
             cameraGroup.add(camera);
             scene.add(cameraGroup);
             cameraGroup.position.set(4, 1.6, 8);
             camera.rotation.order = 'YXZ';
 
-            scene.add(new THREE.AmbientLight(0xfff1cc, 0.15));
-            const mainLight = new THREE.PointLight(0xfff5d1, 1.2, 20);
-            mainLight.position.set(4, 2.8, 8);
+            // 亮度大补丁：大幅提高环境光 (GI 模拟)
+            const ambient = new THREE.AmbientLight(0xfff5d1, 0.7); 
+            scene.add(ambient);
+
+            // 主灯光增强范围
+            const mainLight = new THREE.PointLight(0xfff5d1, 1.5, 40);
+            mainLight.position.set(4, 2.9, 8);
             mainLight.castShadow = true;
-            mainLight.shadow.mapSize.set(1024, 1024);
+            mainLight.shadow.mapSize.set(512, 512); // 减小图幅提高性能
             scene.add(mainLight);
 
-            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
             renderer.setSize(window.innerWidth, window.innerHeight);
             renderer.shadowMap.enabled = true;
             renderer.shadowMap.type = THREE.PCFSoftShadowMap;
             renderer.outputColorSpace = THREE.SRGBColorSpace;
             renderer.toneMapping = THREE.ACESFilmicToneMapping;
-            renderer.toneMappingExposure = 0.9;
+            renderer.toneMappingExposure = 1.1; // 提高曝光度
             document.getElementById('canvas-container').appendChild(renderer.domElement);
 
             loader = new GLTFLoader();
-            statusEl.textContent = '载入物理规则...';
+            statusEl.textContent = '物理引擎校准中...';
             
-            loader.load('../model/level0_v8.glb?v=9', 
+            loader.load('../model/level0_v8.glb?v=10', 
                 function (gltf) {
                     scene.add(gltf.scene);
                     let wallTexture = null;
@@ -121,55 +115,67 @@
                         if (node.isMesh && node.material) {
                             const mats = Array.isArray(node.material) ? node.material : [node.material];
                             mats.forEach(m => {
-                                if (m.name === 'Backrooms Wallpaper' && m.map) wallTexture = m.map;
+                                if (m.name === 'Backrooms Wallpaper' && m.map) {
+                                    wallTexture = m.map;
+                                    // 修正所有墙纸纹理：repeat(4,4) 对应 0.25 缩放
+                                    m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping;
+                                    m.map.repeat.set(4, 4); 
+                                }
                                 
-                                m.roughness = Math.max(m.roughness, 0.6);
-                                if (m.map) m.map.anisotropy = 16;
+                                m.roughness = 0.7;
+                                if (m.map) m.map.anisotropy = 8;
                                 
                                 if (m.name.toLowerCase().includes('ceiling')) {
-                                    m.color.set(0xffcc66);
-                                    m.emissive.set(0x1a0f00);
-                                    m.emissiveIntensity = 0.15;
+                                    m.color.set(0xffd68a); // 稍微亮一点的黄色
+                                    m.emissive.set(0x332200);
+                                    m.emissiveIntensity = 0.3;
                                     m.needsUpdate = true;
                                 }
                                 
+                                // 修正柱子：必须也是 4,4 才能对齐墙面
                                 if (node.name.includes('RoomColumns') || m.name.includes('Wallpaper.006')) {
-                                    if (wallTexture && !m.map_fixed) {
+                                    if (wallTexture) {
                                         m.map = wallTexture.clone();
                                         m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping;
-                                        m.map.repeat.set(0.5, 2.0); 
-                                        m.map_fixed = true;
+                                        m.map.repeat.set(4, 4); 
                                         m.needsUpdate = true;
                                     }
                                 }
                             });
                             
-                            // 扩大碰撞体识别：包含墙、柱、实心体、门框等
+                            // 严谨的碰撞体：只识别真正的墙和柱
                             const n = node.name.toLowerCase();
-                            if (n.includes('wall') || n.includes('column') || n.includes('pillar') || 
-                                n.includes('solid') || n.includes('back') || n.includes('cross') || 
-                                n.includes('frame') || n.includes('door') || n.includes('baseboard')) {
+                            if ((n.includes('wall') || n.includes('column') || n.includes('pillar')) && !n.includes('ceiling') && !n.includes('floor')) {
                                 collisionObjects.push(node);
                             }
                         }
                     });
                     document.getElementById('loading').style.opacity = '0';
-                    setTimeout(() => document.getElementById('loading').style.display = 'none', 800);
+                    setTimeout(() => document.getElementById('loading').style.display = 'none', 500);
                 },
                 function (xhr) {
                     const p = xhr.lengthComputable ? Math.min(100, Math.floor((xhr.loaded / xhr.total) * 100)) : 99;
-                    percentEl.textContent = '注入实存... ' + p + '%';
+                    percentEl.textContent = '重构时空... ' + p + '%';
                     progressInner.style.width = p + '%';
                 },
-                err => { document.getElementById('loading').innerHTML = '连接中断，请重试'; }
+                err => { document.getElementById('loading').innerHTML = '引导失败'; }
             );
+
+            // 手机端检测
+            const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || ('ontouchstart' in window);
+            if (isMobile) {
+                document.getElementById('mobile-controls').style.display = 'block';
+                document.getElementById('jump-btn').style.display = 'flex';
+                renderer.setPixelRatio(1);
+            }
 
             document.addEventListener('click', () => document.body.requestPointerLock());
             document.addEventListener('keydown', e => {
                 if(e.code==='KeyW') moveForward=true; if(e.code==='KeyA') moveLeft=true;
                 if(e.code==='KeyS') moveBackward=true; if(e.code==='KeyD') moveRight=true;
                 if(e.code==='ShiftLeft') isRunning=true;
-                if(e.code==='Space' && canJump) { velocity.y += 14.0; canJump = false; }
+                // 跳跃大幅削弱：14 -> 6
+                if(e.code==='Space' && canJump) { velocity.y += 6.5; canJump = false; }
             });
             document.addEventListener('keyup', e => {
                 if(e.code==='KeyW') moveForward=false; if(e.code==='KeyA') moveLeft=false;
@@ -178,79 +184,32 @@
             });
             document.addEventListener('mousemove', e => {
                 if (document.pointerLockElement === document.body) {
-                    yaw -= e.movementX * 0.0018;
-                    pitch -= e.movementY * 0.0018;
+                    yaw -= e.movementX * 0.002;
+                    pitch -= e.movementY * 0.002;
                     pitch = Math.max(-Math.PI/2.1, Math.min(Math.PI/2.1, pitch));
                     targetRoll = e.movementX * 0.006;
                 }
             });
-                    // 设备检测与手机端控制变量
-        const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || ('ontouchstart' in window);
-        let touchX = 0, touchY = 0;
-        
-        if (isMobile) {
-            document.getElementById('mobile-controls').style.display = 'block';
-            document.getElementById('jump-btn').style.display = 'flex';
-            // 手机端降低画质以保证帧率
-            renderer.setPixelRatio(1); 
-        }
 
-        // 手机摇杆逻辑
-        const joyZone = document.getElementById('mobile-controls');
-        const stick = document.getElementById('joystick');
-        let joyActive = false, joyStart = new THREE.Vector2(), joyCurrent = new THREE.Vector2();
-
-        joyZone.addEventListener('touchstart', e => {
-            joyActive = true;
-            const t = e.touches[0];
-            joyStart.set(t.clientX, t.clientY);
-        });
-        joyZone.addEventListener('touchmove', e => {
-            if (!joyActive) return;
-            const t = e.touches[0];
-            joyCurrent.set(t.clientX, t.clientY);
-            let diff = joyCurrent.clone().sub(joyStart);
-            const dist = Math.min(diff.length(), 50);
-            diff.normalize().multiplyScalar(dist);
-            stick.style.transform = `translate(px, px)`;
-            
-            // 映射到移动指令
-            moveForward = diff.y < -10;
-            moveBackward = diff.y > 10;
-            moveLeft = diff.x < -10;
-            moveRight = diff.x > 10;
-        });
-        joyZone.addEventListener('touchend', () => {
-            joyActive = false;
-            stick.style.transform = 'translate(0,0)';
-            moveForward = moveBackward = moveLeft = moveRight = false;
-        });
-
-        // 手机跳跃
-        document.getElementById('jump-btn').addEventListener('touchstart', () => {
-            if (canJump) { velocity.y += 14.0; canJump = false; }
-        });
-
-        // 手机触屏视角旋转
-        let lastTouchX = 0, lastTouchY = 0;
-        document.addEventListener('touchstart', e => {
-            if (e.target.id === 'canvas-container' || e.target.tagName === 'BODY') {
-                lastTouchX = e.touches[0].clientX;
-                lastTouchY = e.touches[0].clientY;
+            // 手机控制逻辑 (保留之前的)
+            const joyZone = document.getElementById('mobile-controls');
+            const stick = document.getElementById('joystick');
+            let joyActive = false, joyStart = new THREE.Vector2();
+            if(joyZone) {
+                joyZone.addEventListener('touchstart', e => { joyActive = true; joyStart.set(e.touches[0].clientX, e.touches[0].clientY); });
+                joyZone.addEventListener('touchmove', e => {
+                    if (!joyActive) return;
+                    let diff = new THREE.Vector2(e.touches[0].clientX, e.touches[0].clientY).sub(joyStart);
+                    const dist = Math.min(diff.length(), 50);
+                    diff.normalize().multiplyScalar(dist);
+                    stick.style.transform = 	ranslate(px, px);
+                    moveForward = diff.y < -10; moveBackward = diff.y > 10; moveLeft = diff.x < -10; moveRight = diff.x > 10;
+                });
+                joyZone.addEventListener('touchend', () => { joyActive = false; stick.style.transform = 'translate(0,0)'; moveForward = moveBackward = moveLeft = moveRight = false; });
             }
-        }, { passive: false });
-        document.addEventListener('touchmove', e => {
-            if (joyActive) return; 
-            const tx = e.touches[0].clientX;
-            const ty = e.touches[0].clientY;
-            const dx = tx - lastTouchX;
-            const dy = ty - lastTouchY;
-            yaw -= dx * 0.005;
-            pitch -= dy * 0.005;
-            pitch = Math.max(-Math.PI/2.1, Math.min(Math.PI/2.1, pitch));
-            lastTouchX = tx;
-            lastTouchY = ty;
-        }, { passive: false });
+            const jumpBtn = document.getElementById('jump-btn');
+            if(jumpBtn) jumpBtn.addEventListener('touchstart', () => { if (canJump) { velocity.y += 6.5; canJump = false; } });
+
             window.addEventListener('resize', () => {
                 camera.aspect = window.innerWidth / window.innerHeight;
                 camera.updateProjectionMatrix();
@@ -258,14 +217,10 @@
             });
         }
 
-        // 核心碰撞函数：返回最近的障碍物信息，用于滑动
         function checkCollision(pos, dir, dist) {
             raycaster.set(pos, dir);
             const intersects = raycaster.intersectObjects(collisionObjects);
-            if (intersects.length > 0 && intersects[0].distance < dist) {
-                return intersects[0];
-            }
-            return null;
+            return intersects.length > 0 && intersects[0].distance < dist;
         }
 
         function animate() {
@@ -275,39 +230,26 @@
             
             velocity.x -= velocity.x * 12.0 * delta;
             velocity.z -= velocity.z * 12.0 * delta;
-            velocity.y -= 38.0 * delta;
+            velocity.y -= 25.0 * delta; // 稍微降低重力
 
             direction.z = Number(moveForward) - Number(moveBackward);
             direction.x = Number(moveRight) - Number(moveLeft);
             direction.normalize();
 
-            const speed = (isRunning ? 55 : 28);
+            const speed = (isRunning ? 50 : 25);
             if (moveForward || moveBackward) velocity.z -= direction.z * speed * delta;
             if (moveLeft || moveRight) velocity.x -= direction.x * speed * delta;
 
-            // 分步位移 + 碰撞滑动逻辑
-            const worldDir = new THREE.Vector3();
-            cameraGroup.getWorldDirection(worldDir);
-            
-            // X轴位移
             const moveX = new THREE.Vector3().setFromMatrixColumn(cameraGroup.matrix, 0).multiplyScalar(-velocity.x * delta);
-            const nextPosX = cameraGroup.position.clone().add(moveX);
             if (!checkCollision(cameraGroup.position, moveX.clone().normalize(), playerRadius)) {
-                cameraGroup.position.x = nextPosX.x;
-            } else {
-                velocity.x = 0; // 撞墙停止该轴
-            }
+                cameraGroup.position.x += moveX.x;
+            } else { velocity.x = 0; }
 
-            // Z轴位移
             const moveZ = new THREE.Vector3().setFromMatrixColumn(cameraGroup.matrix, 2).multiplyScalar(velocity.z * delta);
-            const nextPosZ = cameraGroup.position.clone().add(moveZ);
             if (!checkCollision(cameraGroup.position, moveZ.clone().normalize(), playerRadius)) {
-                cameraGroup.position.z = nextPosZ.z;
-            } else {
-                velocity.z = 0;
-            }
+                cameraGroup.position.z += moveZ.z;
+            } else { velocity.z = 0; }
 
-            // Y轴重力与跳跃
             cameraGroup.position.y += velocity.y * delta;
             if (cameraGroup.position.y < 1.6) {
                 velocity.y = 0; cameraGroup.position.y = 1.6; canJump = true;
@@ -319,8 +261,7 @@
                 targetRoll += Math.sin(bobTimer * 0.5) * 0.002;
             }
 
-            const bobY = Math.sin(bobTimer) * (isRunning ? 0.05 : 0.03);
-            camera.position.y = bobY;
+            camera.position.y = Math.sin(bobTimer) * (isRunning ? 0.05 : 0.03);
             roll += (targetRoll - roll) * 0.12;
             targetRoll *= 0.8;
             camera.rotation.set(pitch, 0, roll);
