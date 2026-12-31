@@ -15,7 +15,11 @@
         #ui { position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%); color: rgba(156, 148, 128, 0.4); font-size: 10px; letter-spacing: 0.1em; z-index: 10; }
         #vignette { position: absolute; inset: 0; background: radial-gradient(circle, transparent 30%, rgba(0,0,0,0.6) 100%); pointer-events: none; z-index: 5; }
         #noise { position: absolute; inset: 0; opacity: 0.04; pointer-events: none; z-index: 6; background-image: url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADIAAAAyCAMAAAAp4XiDAAAAUVBMVEUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD8L9daAAAABnRSTlMAf4C/z8/U7pYAAAABYktHRACIBR1IAAAAbUlEQVQ4y2NgYGRiYmZmoA8wM7OwMDEwMzBQU1NTU1NjYGBmZWVlZWVmZWBmZWVlZWVmZmBmZmVlZWVlZWVmZmZlZWVlZWVmZmZlZWVlZWVlZmZlZWVlZWVmZmZlZWVlZWVmZmZlZWVlZWVmZjYDAM8VAnmS9S8pAAAAAElFTkSuQmCC'); }
-    </style>
+            #mobile-controls { position: absolute; bottom: 40px; left: 40px; width: 120px; height: 120px; background: rgba(255,255,255,0.05); border-radius: 50%; border: 1px solid rgba(217,178,90,0.2); display: none; touch-action: none; z-index: 20; }
+        #joystick { position: absolute; top: 35px; left: 35px; width: 50px; height: 50px; background: rgba(217,178,90,0.3); border-radius: 50%; }
+        #jump-btn { position: absolute; bottom: 60px; right: 50px; width: 70px; height: 70px; background: rgba(217,178,90,0.15); border-radius: 50%; border: 1px solid rgba(217,178,90,0.3); display: none; align-items: center; justify-content: center; color: #d9b25a; font-size: 14px; z-index: 20; touch-action: none; }
+        @media (pointer: coarse) { #ui { display: none; } }
+        </style>
 </head>
 <body>
     <div id="vignette"></div>
@@ -29,7 +33,8 @@
         <div style="font-size: 24px; letter-spacing: 0.4em; font-weight: bold;">LEVEL 0</div>
         <div style="font-size: 10px; color: #9c9480; margin-top: 5px; opacity: 0.8;">ULTRA FIDELITY / PROCEDURAL ENGINE</div>
     </div>
-    <div id="canvas-container"></div>
+        <div id="mobile-controls"><div id="joystick"></div></div>
+    <div id="jump-btn">JUMP</div>`n    <div id="canvas-container"></div>
     <div id="ui">W A S D 移动 · 空格 跳跃 · 鼠标 观察 · 点击 注入意识</div>
 
     <script type="importmap">
@@ -167,6 +172,73 @@
                     targetRoll = e.movementX * 0.006;
                 }
             });
+                    // 设备检测与手机端控制变量
+        const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || ('ontouchstart' in window);
+        let touchX = 0, touchY = 0;
+        
+        if (isMobile) {
+            document.getElementById('mobile-controls').style.display = 'block';
+            document.getElementById('jump-btn').style.display = 'flex';
+            // 手机端降低画质以保证帧率
+            renderer.setPixelRatio(1); 
+        }
+
+        // 手机摇杆逻辑
+        const joyZone = document.getElementById('mobile-controls');
+        const stick = document.getElementById('joystick');
+        let joyActive = false, joyStart = new THREE.Vector2(), joyCurrent = new THREE.Vector2();
+
+        joyZone.addEventListener('touchstart', e => {
+            joyActive = true;
+            const t = e.touches[0];
+            joyStart.set(t.clientX, t.clientY);
+        });
+        joyZone.addEventListener('touchmove', e => {
+            if (!joyActive) return;
+            const t = e.touches[0];
+            joyCurrent.set(t.clientX, t.clientY);
+            let diff = joyCurrent.clone().sub(joyStart);
+            const dist = Math.min(diff.length(), 50);
+            diff.normalize().multiplyScalar(dist);
+            stick.style.transform = `translate(px, px)`;
+            
+            // 映射到移动指令
+            moveForward = diff.y < -10;
+            moveBackward = diff.y > 10;
+            moveLeft = diff.x < -10;
+            moveRight = diff.x > 10;
+        });
+        joyZone.addEventListener('touchend', () => {
+            joyActive = false;
+            stick.style.transform = 'translate(0,0)';
+            moveForward = moveBackward = moveLeft = moveRight = false;
+        });
+
+        // 手机跳跃
+        document.getElementById('jump-btn').addEventListener('touchstart', () => {
+            if (canJump) { velocity.y += 14.0; canJump = false; }
+        });
+
+        // 手机触屏视角旋转
+        let lastTouchX = 0, lastTouchY = 0;
+        document.addEventListener('touchstart', e => {
+            if (e.target.id === 'canvas-container' || e.target.tagName === 'BODY') {
+                lastTouchX = e.touches[0].clientX;
+                lastTouchY = e.touches[0].clientY;
+            }
+        }, { passive: false });
+        document.addEventListener('touchmove', e => {
+            if (joyActive) return; 
+            const tx = e.touches[0].clientX;
+            const ty = e.touches[0].clientY;
+            const dx = tx - lastTouchX;
+            const dy = ty - lastTouchY;
+            yaw -= dx * 0.005;
+            pitch -= dy * 0.005;
+            pitch = Math.max(-Math.PI/2.1, Math.min(Math.PI/2.1, pitch));
+            lastTouchX = tx;
+            lastTouchY = ty;
+        }, { passive: false });
             window.addEventListener('resize', () => {
                 camera.aspect = window.innerWidth / window.innerHeight;
                 camera.updateProjectionMatrix();
